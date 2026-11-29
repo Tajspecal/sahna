@@ -169,6 +169,8 @@
                 <dl>
                     <div><dt>Площадка</dt><dd>{{ ticket.venue }}</dd></div>
                     <div><dt>Дата и время</dt><dd>{{ ticket.event_date | ru_date }}</dd></div>
+                    <div><dt>Длительность</dt><dd>{{ ticket.duration_minutes | duration_label }}</dd></div>
+                    <div><dt>Возрастное ограничение</dt><dd>{% if ticket.age_limit is not none %}{{ ticket.age_limit }}+{% else %}Не указано{% endif %}</dd></div>
                     <div class="short"><dt>Ряд</dt><dd>{{ ticket.row_num }}</dd></div>
                     <div class="short"><dt>Место</dt><dd>{{ ticket.seat_num }}</dd></div>
                     <div class="short paid"><dt>Сумма оплаты</dt><dd>{{ ticket.price }} сомони</dd></div>

@@ -33,7 +33,7 @@
                     <h1>{{ "Изменить мероприятие" if edit_event else "Добавить мероприятие" }}</h1>
                 </div>
                 {% if edit_event %}
-                <a class="button button--quiet" href="{{ url_for('admin.dashboard', event_id=selected_event_id) }}">Отмена</a>
+                <a class="button button--quiet" href="{{ url_for('admin.dashboard') }}">Отмена</a>
                 {% endif %}
             </div>
 
@@ -49,14 +49,10 @@
                 <label>
                     Категория
                     <select name="category" required>
-                        <option value="Концерт" {{ "selected" if edit_event and edit_event.category == "Концерт" else "" }}>Концерт</option>
-                        <option value="Театр" {{ "selected" if edit_event and edit_event.category == "Театр" else "" }}>Театр</option>
+                        {% for category in categories %}
+                        <option value="{{ category }}" {{ "selected" if edit_event and edit_event.category == category else "" }}>{{ category }}</option>
+                        {% endfor %}
                     </select>
-                </label>
-                <label>
-                    Место проведения
-                    <input name="venue" type="text" maxlength="200" required
-                           value="{{ edit_event.venue if edit_event else '' }}">
                 </label>
                 <label>
                     Дата и время
@@ -64,9 +60,24 @@
                            value="{{ edit_event.event_date.replace(' ', 'T') if edit_event else '' }}">
                 </label>
                 <label>
-                    Цена, сомони
+                    Длительность (минуты)
+                    <input name="duration_minutes" type="number" min="1" max="1440" step="1" required
+                           value="{{ edit_event.duration_minutes if edit_event and edit_event.duration_minutes else '' }}">
+                </label>
+                <label>
+                    Возрастное ограничение
+                    <select name="age_limit" required>
+                        <option value="" {{ "selected" if not edit_event or edit_event.age_limit is none else "" }}>Выберите</option>
+                        {% for age in age_limits %}
+                        <option value="{{ age }}" {{ "selected" if edit_event and edit_event.age_limit == age else "" }}>{{ age }}+</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    Минимальная цена, сомони
                     <input name="price" type="number" min="0" step="1" required
                            value="{{ edit_event.price if edit_event else 0 }}">
+                    <span class="field-hint">Ряды 1–7: +200 · 8–14: +100 · 15–20: базовая цена</span>
                 </label>
                 <button type="submit">{{ "Сохранить изменения" if edit_event else "Добавить мероприятие" }}</button>
             </form>
@@ -88,18 +99,46 @@
                     <div class="event-info">
                         <h3>{{ event.title }}</h3>
                         <p>{{ event.category }} · {{ event.venue }}</p>
-                        <p>{{ event.event_date | ru_date }} · {{ event.price }} сомони</p>
+                        <p>{{ event.event_date | ru_date }} · от {{ event.price }} сомони</p>
+                        <p>{{ event.duration_minutes | duration_label }} ·
+                           {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
                         <p class="muted">Свободно: {{ event.free_seats }} · Занято: {{ event.booked_seats }}</p>
                     </div>
                     <div class="event-actions">
-                        <a class="button button--quiet" href="{{ url_for('admin.dashboard', edit_id=event.id, event_id=event.id) }}">Изменить</a>
-                        <a class="button button--quiet" href="{{ url_for('admin.dashboard', event_id=event.id) }}">Места</a>
+                        <a class="button button--quiet" href="{{ url_for('admin.dashboard', edit_id=event.id) }}">Изменить</a>
                         <form method="post" action="{{ url_for('admin.delete_event_route', event_id=event.id) }}"
                               onsubmit="return confirm('Удалить мероприятие вместе со всеми бронями и билетами?')">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <button class="button button--danger" type="submit">Удалить</button>
                         </form>
                     </div>
+                    <details class="hall-preview">
+                        <summary>Показать 2D-схему зала</summary>
+                        <div class="hall-map" role="group" aria-label="Схема мест: {{ event.title }}">
+                            <div class="stage-indicator">СЦЕНА</div>
+                            <div class="seat-map">
+                                {% for row in seat_maps[event.id] %}
+                                <div class="seat-map-row">
+                                    <span class="seat-row-number">{{ loop.index }}</span>
+                                    <div class="seat-map-cells">
+                                        {% for seat in row %}
+                                        <span
+                                            class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}"
+                                            role="img"
+                                            aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}"
+                                            title="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}">
+                                        </span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="seat-map-legend">
+                                <span><i class="seat-cell--free"></i>Свободно</span>
+                                <span><i class="seat-cell--booked"></i>Занято</span>
+                            </div>
+                        </div>
+                    </details>
                 </article>
                 {% endfor %}
             </div>
@@ -108,82 +147,6 @@
             {% endif %}
         </section>
 
-        {% if managed_event %}
-        <section class="panel">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">Места и владельцы билетов</p>
-                    <h2>{{ managed_event.title }}</h2>
-                </div>
-                <span class="count">{{ occupied_seats|length }} занято</span>
-            </div>
-
-            <form method="post" action="{{ url_for('admin.assign_seat_route', event_id=managed_event.id) }}"
-                  class="seat-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <label>
-                    Свободное место
-                    <select name="seat_id" required {% if not available_seats %}disabled{% endif %}>
-                        {% for seat in available_seats %}
-                        <option value="{{ seat.id }}">Ряд {{ seat.row_num }}, место {{ seat.seat_num }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-                <label>
-                    Имя владельца
-                    <input name="buyer_name" type="text" minlength="2" maxlength="60" required>
-                </label>
-                <label>
-                    Телефон
-                    <input name="buyer_phone" type="tel" maxlength="25" placeholder="+992 90 123 45 67" required>
-                </label>
-                <button type="submit" {% if not available_seats %}disabled{% endif %}>Назначить место и создать билет</button>
-            </form>
-
-            {% if not available_seats %}
-            <p class="muted">Свободных мест нет.</p>
-            {% endif %}
-
-            {% if occupied_seats %}
-            <div class="seat-list">
-                {% for seat in occupied_seats %}
-                <article class="seat-row">
-                    <div class="seat-number">Ряд {{ seat.row_num }} · место {{ seat.seat_num }}</div>
-                    {% if seat.ticket_code %}
-                    <form method="post"
-                          action="{{ url_for('admin.edit_seat_owner_route', event_id=managed_event.id, seat_id=seat.id) }}"
-                          class="owner-form">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <label>
-                            Имя
-                            <input name="buyer_name" type="text" minlength="2" maxlength="60"
-                                   value="{{ seat.buyer_name }}" required>
-                        </label>
-                        <label>
-                            Телефон
-                            <input name="buyer_phone" type="tel" maxlength="25"
-                                   value="{{ seat.buyer_phone }}" required>
-                        </label>
-                        <a class="ticket-link" href="{{ url_for('main.ticket_page', ticket_code=seat.ticket_code) }}">Билет {{ seat.ticket_code }}</a>
-                        <button class="button button--quiet" type="submit">Сохранить владельца</button>
-                    </form>
-                    <form method="post"
-                          action="{{ url_for('admin.release_seat_route', event_id=managed_event.id, seat_id=seat.id) }}"
-                          onsubmit="return confirm('Отменить бронь и освободить это место?')">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="button button--danger" type="submit">Отменить бронь</button>
-                    </form>
-                    {% else %}
-                    <p class="muted">У места нет записи о владельце. Обратитесь к администратору базы данных.</p>
-                    {% endif %}
-                </article>
-                {% endfor %}
-            </div>
-            {% else %}
-            <p class="muted">Занятых мест пока нет.</p>
-            {% endif %}
-        </section>
-        {% endif %}
     </main>
 </body>
 </html>

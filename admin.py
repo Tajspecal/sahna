@@ -16,7 +16,14 @@ from flask import (
     url_for,
 )
 
-from config import MAX_SQLITE_INT
+from config import (
+    AGE_LIMITS,
+    EVENT_CATEGORIES,
+    MAX_DURATION_MINUTES,
+    MAX_SQLITE_INT,
+    PRICE_TIER_INCREMENT,
+    ROWS_PER_HALL,
+)
 from database import (
     SeatUnavailable,
     book_seat,
@@ -25,6 +32,7 @@ from database import (
     fetch_event,
     get_db,
     release_seat,
+    seat_price_for_row,
     update_booking_owner,
     update_event,
 )
@@ -34,15 +42,30 @@ from validation import normalize_name, normalize_phone
 admin = Blueprint("admin", __name__, url_prefix="/admin")
 
 
+@admin.after_request
+def prevent_admin_page_caching(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def _ensure_admin_configured():
-    required = ("SECRET_KEY", "ADMIN_USERNAME", "ADMIN_PASSWORD")
-    if any(not isinstance(current_app.config.get(key), str) or not current_app.config[key]
-           for key in required):
+    secret_key = current_app.config.get("SECRET_KEY")
+    username = current_app.config.get("ADMIN_USERNAME")
+    password = current_app.config.get("ADMIN_PASSWORD")
+    if not all(isinstance(value, str) and value for value in (secret_key, username, password)):
         abort(
             503,
             description=(
                 "Админка не настроена. Задайте SECRET_KEY, ADMIN_USERNAME "
                 "и ADMIN_PASSWORD в переменных окружения."
+            ),
+        )
+    if len(secret_key) < 32 or len(password) < 4:
+        abort(
+            503,
+            description=(
+                "SECRET_KEY должен содержать не менее 32 символов, "
+                "а ADMIN_PASSWORD — не менее 4."
             ),
         )
 
@@ -87,35 +110,49 @@ def _parse_id(value, field_name):
 def _event_values():
     title = request.form.get("title", "").strip()
     category = request.form.get("category", "")
-    venue = request.form.get("venue", "").strip()
     event_date = request.form.get("event_date", "")
     price_raw = request.form.get("price", "")
+    duration_raw = request.form.get("duration_minutes", "")
+    age_raw = request.form.get("age_limit", "")
 
     if not title or len(title) > 120:
         raise ValueError("Название должно содержать от 1 до 120 символов.")
-    if category not in ("Концерт", "Театр"):
+    if category not in EVENT_CATEGORIES:
         raise ValueError("Выберите допустимую категорию.")
-    if not venue or len(venue) > 200:
-        raise ValueError("Укажите место проведения (до 200 символов).")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", event_date):
         raise ValueError("Укажите дату и время мероприятия.")
     try:
         normalized_date = datetime.strptime(event_date, "%Y-%m-%dT%H:%M")
     except ValueError as exc:
         raise ValueError("Укажите корректные дату и время.") from exc
-    if not re.fullmatch(r"[0-9]{1,18}", price_raw):
+    if not re.fullmatch(r"[0-9]{1,19}", price_raw):
         raise ValueError("Цена должна быть целым числом не меньше нуля.")
     price = int(price_raw)
-    if price > MAX_SQLITE_INT:
-        raise ValueError("Цена слишком велика.")
+    if price > MAX_SQLITE_INT - PRICE_TIER_INCREMENT * 2:
+        raise ValueError("Минимальная цена слишком велика.")
+    if not re.fullmatch(r"[0-9]{1,4}", duration_raw):
+        raise ValueError("Укажите длительность в минутах.")
+    duration_minutes = int(duration_raw)
+    if not 1 <= duration_minutes <= MAX_DURATION_MINUTES:
+        raise ValueError("Длительность должна быть от 1 до 1440 минут.")
+    if not re.fullmatch(r"[0-9]{1,2}", age_raw):
+        raise ValueError("Выберите возрастное ограничение.")
+    age_limit = int(age_raw)
+    if age_limit not in AGE_LIMITS:
+        raise ValueError("Выберите допустимое возрастное ограничение.")
 
-    return title, category, venue, normalized_date.strftime("%Y-%m-%d %H:%M"), price
+    return (
+        title,
+        category,
+        normalized_date.strftime("%Y-%m-%d %H:%M"),
+        price,
+        duration_minutes,
+        age_limit,
+    )
 
 
-def _dashboard_url(event_id=None, edit_id=None):
+def _dashboard_url(edit_id=None):
     values = {}
-    if event_id is not None:
-        values["event_id"] = event_id
     if edit_id is not None:
         values["edit_id"] = edit_id
     return url_for("admin.dashboard", **values)
@@ -175,13 +212,30 @@ def dashboard():
         """
     ).fetchall()
 
-    selected_event_id = None
-    event_id_raw = request.args.get("event_id")
-    if event_id_raw:
-        try:
-            selected_event_id = _parse_id(event_id_raw, "мероприятия")
-        except ValueError as exc:
-            abort(400, description=str(exc))
+    seat_maps = {
+        event["id"]: [[] for _ in range(ROWS_PER_HALL)]
+        for event in events
+    }
+    seats = db.execute(
+        """
+        SELECT s.event_id, s.row_num, s.seat_num, s.is_booked,
+               b.buyer_name, b.price AS paid_price, e.price AS base_price
+        FROM seats AS s
+        LEFT JOIN bookings AS b ON b.seat_id = s.id
+        JOIN events AS e ON e.id = s.event_id
+        ORDER BY s.event_id, s.row_num, s.seat_num
+        """
+    ).fetchall()
+    for seat in seats:
+        seat_data = dict(seat)
+        base_price = seat_data.pop("base_price")
+        paid_price = seat_data.pop("paid_price")
+        seat_data["price"] = (
+            paid_price
+            if paid_price is not None
+            else seat_price_for_row(base_price, seat_data["row_num"])
+        )
+        seat_maps[seat["event_id"]][seat["row_num"] - 1].append(seat_data)
 
     edit_event = None
     edit_id_raw = request.args.get("edit_id")
@@ -191,43 +245,15 @@ def dashboard():
         except ValueError as exc:
             abort(400, description=str(exc))
         edit_event = fetch_event(db, edit_id)
-        if selected_event_id is None:
-            selected_event_id = edit_id
-
-    if selected_event_id is None and events:
-        selected_event_id = events[0]["id"]
-
-    managed_event = None
-    available_seats = []
-    occupied_seats = []
-    if selected_event_id is not None:
-        managed_event = fetch_event(db, selected_event_id)
-        available_seats = db.execute(
-            "SELECT id, row_num, seat_num FROM seats "
-            "WHERE event_id = ? AND is_booked = 0 ORDER BY row_num, seat_num",
-            (selected_event_id,),
-        ).fetchall()
-        occupied_seats = db.execute(
-            """
-            SELECT s.id, s.row_num, s.seat_num, b.ticket_code,
-                   b.buyer_name, b.buyer_phone
-            FROM seats AS s
-            LEFT JOIN bookings AS b ON b.seat_id = s.id
-            WHERE s.event_id = ? AND s.is_booked = 1
-            ORDER BY s.row_num, s.seat_num
-            """,
-            (selected_event_id,),
-        ).fetchall()
 
     return render_template(
         "admin.html",
         csrf_token=_csrf_token(),
         events=events,
         edit_event=edit_event,
-        managed_event=managed_event,
-        selected_event_id=selected_event_id,
-        available_seats=available_seats,
-        occupied_seats=occupied_seats,
+        seat_maps=seat_maps,
+        categories=EVENT_CATEGORIES,
+        age_limits=AGE_LIMITS,
     )
 
 
@@ -241,9 +267,9 @@ def create_event_route():
         flash(str(exc), "error")
         return redirect(_dashboard_url())
 
-    event_id = create_event(get_db(), *values)
+    create_event(get_db(), *values)
     flash("Мероприятие добавлено; для него созданы места.", "success")
-    return redirect(_dashboard_url(event_id=event_id), code=303)
+    return redirect(_dashboard_url(), code=303)
 
 
 @admin.route("/events/<int:event_id>/edit", methods=["POST"])
@@ -256,12 +282,12 @@ def edit_event_route(event_id):
         values = _event_values()
     except ValueError as exc:
         flash(str(exc), "error")
-        return redirect(_dashboard_url(event_id=event_id, edit_id=event["id"]))
+        return redirect(_dashboard_url(edit_id=event["id"]))
 
     if not update_event(db, event_id, *values):
         abort(404)
     flash("Данные мероприятия обновлены.", "success")
-    return redirect(_dashboard_url(event_id=event_id), code=303)
+    return redirect(_dashboard_url(), code=303)
 
 
 @admin.route("/events/<int:event_id>/delete", methods=["POST"])
@@ -285,22 +311,22 @@ def assign_seat_route(event_id):
         seat_id = _parse_id(request.form.get("seat_id", ""), "места")
     except ValueError as exc:
         flash(str(exc), "error")
-        return redirect(_dashboard_url(event_id=event_id))
+        return redirect(_dashboard_url())
 
     name = normalize_name(request.form.get("buyer_name", ""))
     phone = normalize_phone(request.form.get("buyer_phone", ""))
     if name is None or phone is None:
         flash("Проверьте имя и телефон владельца места.", "error")
-        return redirect(_dashboard_url(event_id=event_id))
+        return redirect(_dashboard_url())
 
     try:
         ticket_code = book_seat(db, event_id, seat_id, name, phone)
     except SeatUnavailable:
         flash("Место уже занято или не относится к этому мероприятию.", "error")
-        return redirect(_dashboard_url(event_id=event_id))
+        return redirect(_dashboard_url())
 
     flash(f"Место назначено. Код билета: {ticket_code}", "success")
-    return redirect(_dashboard_url(event_id=event_id), code=303)
+    return redirect(_dashboard_url(), code=303)
 
 
 @admin.route(
@@ -318,11 +344,11 @@ def edit_seat_owner_route(event_id, seat_id):
     phone = normalize_phone(request.form.get("buyer_phone", ""))
     if name is None or phone is None:
         flash("Проверьте имя и телефон владельца места.", "error")
-        return redirect(_dashboard_url(event_id=event_id))
+        return redirect(_dashboard_url())
     if not update_booking_owner(db, event_id, seat_id, name, phone):
         abort(404)
     flash("Данные владельца места обновлены.", "success")
-    return redirect(_dashboard_url(event_id=event_id), code=303)
+    return redirect(_dashboard_url(), code=303)
 
 
 @admin.route(
@@ -339,4 +365,4 @@ def release_seat_route(event_id, seat_id):
     if not release_seat(db, event_id, seat_id):
         abort(404)
     flash("Бронь отменена, место снова свободно.", "success")
-    return redirect(_dashboard_url(event_id=event_id), code=303)
+    return redirect(_dashboard_url(), code=303)

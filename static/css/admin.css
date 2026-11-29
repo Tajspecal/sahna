@@ -68,13 +68,14 @@ h1, h2, h3, p { margin-top: 0; }
 .eyebrow { margin-bottom: 4px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .muted { color: var(--muted); }
 .count { color: var(--accent); font-weight: 800; white-space: nowrap; }
-.event-form, .seat-form {
+.event-form {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     align-items: end;
     gap: 14px;
 }
 label { display: grid; gap: 5px; font-size: 12px; font-weight: 800; }
+.field-hint { color: var(--muted); font-size: 11px; font-weight: 500; }
 input, select {
     width: 100%;
     min-height: 42px;
@@ -84,9 +85,10 @@ input, select {
     background: #10090a;
     color: var(--text);
 }
-.event-list, .seat-list { display: grid; gap: 10px; }
-.event-row, .seat-row {
+.event-list { display: grid; gap: 10px; }
+.event-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 18px;
@@ -95,16 +97,37 @@ input, select {
     border-radius: 12px;
     background: rgba(16, 9, 10, .45);
 }
+.event-info { flex: 1 1 320px; }
 .event-info h3 { margin-bottom: 4px; font-size: 22px; }
 .event-info p { margin: 2px 0; color: var(--muted); font-size: 12px; }
 .event-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.event-actions form, .seat-row > form { margin: 0; }
-.seat-form { margin-bottom: 18px; }
-.seat-row { align-items: flex-start; }
-.seat-number { min-width: 130px; padding-top: 10px; color: var(--accent); font-weight: 800; }
-.owner-form { display: flex; flex: 1; align-items: end; flex-wrap: wrap; gap: 10px; }
-.owner-form label { flex: 1 1 150px; }
-.owner-form .ticket-link { align-self: center; color: var(--accent); font-size: 12px; }
+.event-actions form { margin: 0; }
+.hall-preview { flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: 12px; }
+.hall-preview summary { color: var(--accent); font-size: 13px; font-weight: 800; cursor: pointer; }
+.hall-preview[open] summary { margin-bottom: 12px; }
+.hall-map { width: min(100%, 760px); margin: 0 auto; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #160e0f; }
+.stage-indicator {
+    width: 52%;
+    margin: 0 auto 14px;
+    padding: 5px;
+    border: 1px solid rgba(214, 164, 94, .55);
+    border-radius: 0 0 50% 50%;
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    text-align: center;
+}
+.seat-map { display: grid; gap: 4px; }
+.seat-map-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
+.seat-row-number { color: var(--muted); font-size: 10px; text-align: right; }
+.seat-map-cells { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: clamp(2px, .5vw, 5px); }
+.seat-cell { display: block; width: 100%; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
+.seat-cell--free { background: #318b62; }
+.seat-cell--booked { background: #b94d55; }
+.seat-map-legend { display: flex; justify-content: center; gap: 20px; margin-top: 14px; color: var(--muted); font-size: 11px; }
+.seat-map-legend span { display: flex; align-items: center; gap: 7px; }
+.seat-map-legend i { width: 12px; height: 12px; border-radius: 50%; }
 .message { margin-bottom: 14px; padding: 12px 14px; border-radius: 9px; }
 .message--success { border: 1px solid #397855; background: #163322; color: #b6f0ca; }
 .message--error { border: 1px solid #85474b; background: #3a1c20; color: #ffd0d0; }
@@ -114,10 +137,8 @@ input, select {
     .panel { padding: 16px; }
     .topbar { gap: 10px; padding-inline: 12px; }
     .topbar > span { font-size: 12px; }
-    .event-row, .seat-row { align-items: stretch; flex-direction: column; }
+    .event-row { align-items: stretch; flex-direction: column; }
     .event-actions { width: 100%; }
     .event-actions .button, .event-actions form, .event-actions button { flex: 1; }
-    .owner-form { display: grid; grid-template-columns: 1fr; }
-    .owner-form label, .owner-form button { width: 100%; }
     .section-heading h1, .section-heading h2 { font-size: 25px; }
 }

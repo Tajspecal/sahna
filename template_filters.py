@@ -28,7 +28,19 @@ def free_seats_label(count):
     return f"{count} свободных мест"
 
 
+def duration_label(minutes):
+    if not minutes:
+        return "Не указана"
+    hours, remainder = divmod(minutes, 60)
+    if hours and remainder:
+        return f"{hours} ч {remainder} мин"
+    if hours:
+        return f"{hours} ч"
+    return f"{remainder} мин"
+
+
 def register_template_filters(app):
     app.template_filter("ru_date")(ru_date)
     app.template_filter("date_parts")(date_parts)
     app.template_filter("free_seats_label")(free_seats_label)
+    app.template_filter("duration_label")(duration_label)

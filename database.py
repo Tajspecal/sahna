@@ -5,17 +5,29 @@ from datetime import date, timedelta
 
 from flask import abort, current_app, g
 
-from config import CODE_ALPHABET, DB_PATH, MAX_SQLITE_INT, ROWS_PER_HALL, SEATS_PER_ROW
+from config import (
+    CODE_ALPHABET,
+    DB_PATH,
+    DEFAULT_VENUE,
+    FRONT_ROW_END,
+    MAX_SQLITE_INT,
+    MIDDLE_ROW_END,
+    PRICE_TIER_INCREMENT,
+    ROWS_PER_HALL,
+    SEATS_PER_ROW,
+)
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     title       TEXT    NOT NULL,
-    category    TEXT    NOT NULL CHECK (category IN ('Концерт', 'Театр')),
+    category    TEXT    NOT NULL,
     venue       TEXT    NOT NULL,
     event_date  TEXT    NOT NULL,
-    price       INTEGER NOT NULL CHECK (price >= 0)
+    price       INTEGER NOT NULL CHECK (price >= 0),
+    duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
+    age_limit   INTEGER CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))
 );
 
 CREATE TABLE IF NOT EXISTS seats (
@@ -33,7 +45,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     event_id     INTEGER NOT NULL REFERENCES events (id),
     seat_id      INTEGER NOT NULL UNIQUE REFERENCES seats (id),
     buyer_name   TEXT    NOT NULL,
-    buyer_phone  TEXT    NOT NULL
+    buyer_phone  TEXT    NOT NULL,
+    price        INTEGER NOT NULL CHECK (price >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS app_state (
@@ -84,11 +97,11 @@ def seed_demo_data(db):
 
     demo_events = (
         ("Большой праздничный концерт", "Концерт",
-         "Кохи Борбад, Душанбе", upcoming(7, "18:00"), 150),
+         DEFAULT_VENUE, upcoming(7, "18:00"), 150),
         ("Балет «Лейли и Меджнун»", "Театр",
-         "Театр оперы и балета им. С. Айни, Душанбе", upcoming(14, "17:00"), 120),
+         DEFAULT_VENUE, upcoming(14, "17:00"), 120),
         ("Симфонический вечер при свечах", "Концерт",
-         "Камерный зал филармонии, Душанбе", upcoming(21, "19:00"), 100),
+         DEFAULT_VENUE, upcoming(21, "19:00"), 100),
     )
 
     db.executemany(
@@ -112,10 +125,85 @@ def ensure_halls(db):
     )
 
 
+def migrate_events_schema(db):
+    columns = {
+        row["name"] for row in db.execute("PRAGMA table_info(events)")
+    }
+    if "duration_minutes" not in columns:
+        db.execute(
+            "ALTER TABLE events ADD COLUMN duration_minutes INTEGER "
+            "CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440)"
+        )
+    if "age_limit" not in columns:
+        db.execute(
+            "ALTER TABLE events ADD COLUMN age_limit INTEGER "
+            "CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))"
+        )
+
+    table_sql = db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'"
+    ).fetchone()["sql"]
+    if "CHECK (category IN" not in table_sql:
+        return
+
+    db.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with transaction(db):
+            db.execute(
+                """
+                CREATE TABLE events_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    venue TEXT NOT NULL,
+                    event_date TEXT NOT NULL,
+                    price INTEGER NOT NULL CHECK (price >= 0),
+                    duration_minutes INTEGER
+                        CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
+                    age_limit INTEGER
+                        CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))
+                )
+                """
+            )
+            db.execute(
+                """
+                INSERT INTO events_new
+                    (id, title, category, venue, event_date, price,
+                     duration_minutes, age_limit)
+                SELECT id, title, category, venue, event_date, price,
+                       duration_minutes, age_limit
+                FROM events
+                """
+            )
+            db.execute("DROP TABLE events")
+            db.execute("ALTER TABLE events_new RENAME TO events")
+    finally:
+        db.execute("PRAGMA foreign_keys = ON")
+
+
 def init_db(db_path=DB_PATH):
     with closing(connect_db(db_path)) as db:
         db.executescript(SCHEMA)
+        migrate_events_schema(db)
         with transaction(db):
+            booking_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(bookings)")
+            }
+            if "price" not in booking_columns:
+                db.execute(
+                    "ALTER TABLE bookings ADD COLUMN price INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execute(
+                    """
+                    UPDATE bookings
+                    SET price = (
+                        SELECT events.price
+                        FROM events
+                        WHERE events.id = bookings.event_id
+                    )
+                    """
+                )
+
             seeded = db.execute(
                 "SELECT 1 FROM app_state WHERE key = 'demo_data_initialized'"
             ).fetchone()
@@ -126,15 +214,17 @@ def init_db(db_path=DB_PATH):
                     "INSERT INTO app_state (key, value) VALUES "
                     "('demo_data_initialized', '1')"
                 )
+            db.execute("UPDATE events SET venue = ?", (DEFAULT_VENUE,))
             ensure_halls(db)
 
 
-def create_event(db, title, category, venue, event_date, price):
+def create_event(db, title, category, event_date, price, duration_minutes, age_limit):
     with transaction(db):
         cursor = db.execute(
-            "INSERT INTO events (title, category, venue, event_date, price) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (title, category, venue, event_date, price),
+            "INSERT INTO events "
+            "(title, category, venue, event_date, price, duration_minutes, age_limit) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (title, category, DEFAULT_VENUE, event_date, price, duration_minutes, age_limit),
         )
         event_id = cursor.lastrowid
         db.executemany(
@@ -149,12 +239,18 @@ def create_event(db, title, category, venue, event_date, price):
     return event_id
 
 
-def update_event(db, event_id, title, category, venue, event_date, price):
+def update_event(
+    db, event_id, title, category, event_date, price, duration_minutes, age_limit
+):
     with transaction(db):
         cursor = db.execute(
             "UPDATE events SET title = ?, category = ?, venue = ?, "
-            "event_date = ?, price = ? WHERE id = ?",
-            (title, category, venue, event_date, price, event_id),
+            "event_date = ?, price = ?, duration_minutes = ?, age_limit = ? "
+            "WHERE id = ?",
+            (
+                title, category, DEFAULT_VENUE, event_date, price,
+                duration_minutes, age_limit, event_id,
+            ),
         )
     return cursor.rowcount == 1
 
@@ -204,11 +300,29 @@ def fetch_event(db, event_id):
 
 def fetch_seats(db, event_id):
     rows = db.execute(
-        "SELECT id, row_num, seat_num, is_booked FROM seats "
-        "WHERE event_id = ? ORDER BY row_num, seat_num",
+        """
+        SELECT s.id, s.row_num, s.seat_num, s.is_booked, e.price AS base_price
+        FROM seats AS s
+        JOIN events AS e ON e.id = s.event_id
+        WHERE s.event_id = ?
+        ORDER BY s.row_num, s.seat_num
+        """,
         (event_id,),
     ).fetchall()
-    return [dict(row) for row in rows]
+    seats = []
+    for row in rows:
+        seat = dict(row)
+        seat["price"] = seat_price_for_row(seat.pop("base_price"), seat["row_num"])
+        seats.append(seat)
+    return seats
+
+
+def seat_price_for_row(base_price, row_num):
+    if row_num <= FRONT_ROW_END:
+        return base_price + PRICE_TIER_INCREMENT * 2
+    if row_num <= MIDDLE_ROW_END:
+        return base_price + PRICE_TIER_INCREMENT
+    return base_price
 
 
 def generate_ticket_code(db):
@@ -231,10 +345,21 @@ def book_seat(db, event_id, seat_id, name, phone):
         if updated.rowcount != 1:
             raise SeatUnavailable
 
+        seat = db.execute(
+            """
+            SELECT s.row_num, e.price AS base_price
+            FROM seats AS s
+            JOIN events AS e ON e.id = s.event_id
+            WHERE s.id = ? AND s.event_id = ?
+            """,
+            (seat_id, event_id),
+        ).fetchone()
+        price = seat_price_for_row(seat["base_price"], seat["row_num"])
         code = generate_ticket_code(db)
         db.execute(
-            "INSERT INTO bookings (ticket_code, event_id, seat_id, buyer_name, buyer_phone) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (code, event_id, seat_id, name, phone),
+            "INSERT INTO bookings "
+            "(ticket_code, event_id, seat_id, buyer_name, buyer_phone, price) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (code, event_id, seat_id, name, phone, price),
         )
     return code

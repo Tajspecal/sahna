@@ -7,6 +7,24 @@ DB_PATH = os.path.join(BASE_DIR, "tickets.db")
 ROWS_PER_HALL = 20
 SEATS_PER_ROW = 20
 MAX_SQLITE_INT = 2**63 - 1
+DEFAULT_VENUE = "Касри Джавонон Худжанд"
+FRONT_ROW_END = 7
+MIDDLE_ROW_END = 14
+PRICE_TIER_INCREMENT = 100
+MAX_DURATION_MINUTES = 1440
+
+EVENT_CATEGORIES = (
+    "Кино",
+    "Концерт",
+    "Театр",
+    "Для детей",
+    "Досуг и развлечения",
+    "Шоу",
+    "Знания и навыки",
+    "Музеи и выставки",
+)
+
+AGE_LIMITS = (0, 6, 12, 16, 18)
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 

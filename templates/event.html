@@ -41,7 +41,10 @@
                         <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть билет и выйти из кресла">×</button>
                     </div>
                 </div>
-                <p class="event-name">{{ event.title }}</p>
+                <p class="event-name">
+                    {{ event.title }} · {{ event.duration_minutes | duration_label }} ·
+                    {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}
+                </p>
 
                 {% if error %}
                 <div class="error" role="alert">{{ error }}</div>
@@ -61,8 +64,8 @@
                 <button type="button" class="seat-exit" id="seat-exit" hidden>Выйти из кресла</button>
 
                 <div class="total">
-                    <span>Цена билета</span>
-                    <strong>{{ event.price }} сомони</strong>
+                    <span>Цена выбранного места</span>
+                    <strong id="ticket-price">от {{ event.price }} сомони</strong>
                 </div>
 
                 <div id="booking-fields" hidden>
@@ -86,6 +89,7 @@
 
     <script type="application/json" id="event-data">{{ {
         "selectedSeatId": form.seat_id,
+        "basePrice": event.price,
         "posterUrl": url_for('static', filename='images/concert.jpg') if event.category == 'Концерт' else none
     } | tojson }}</script>
     <script type="application/json" id="seats-data">{{ seats | tojson }}</script>

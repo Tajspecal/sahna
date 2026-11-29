@@ -80,7 +80,8 @@ def ticket_page(ticket_code):
     ticket = get_db().execute(
         """
         SELECT b.ticket_code, b.buyer_name,
-               e.title, e.category, e.venue, e.event_date, e.price,
+               e.title, e.category, e.venue, e.event_date,
+               e.duration_minutes, e.age_limit, b.price AS price,
                s.row_num, s.seat_num
         FROM bookings AS b
         JOIN events AS e ON e.id = b.event_id
@@ -91,4 +92,6 @@ def ticket_page(ticket_code):
     ).fetchone()
     if ticket is None:
         abort(404)
-    return render_template("ticket.html", ticket=ticket)
+    response = make_response(render_template("ticket.html", ticket=ticket))
+    response.headers["Cache-Control"] = "no-store"
+    return response

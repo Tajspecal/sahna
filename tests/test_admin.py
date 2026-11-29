@@ -1,10 +1,12 @@
 import re
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
 from app import create_app
-from database import connect_db
+from config import DEFAULT_VENUE
+from database import connect_db, delete_event, fetch_seats, init_db
 
 
 class AdminPanelTests(unittest.TestCase):
@@ -14,7 +16,7 @@ class AdminPanelTests(unittest.TestCase):
         self.app = create_app(
             {
                 "TESTING": True,
-                "SECRET_KEY": "test-secret-key",
+                "SECRET_KEY": "test-secret-key-for-session-signing",
                 "ADMIN_USERNAME": "admin",
                 "ADMIN_PASSWORD": "correct-password",
                 "DATABASE_PATH": str(self.database_path),
@@ -45,7 +47,21 @@ class AdminPanelTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 303)
-        return self.csrf_token(self.client.get("/admin/"))
+        dashboard = self.client.get("/admin/")
+        self.assertNotIn(
+            "Места и владельцы билетов",
+            dashboard.get_data(as_text=True),
+        )
+        dashboard_html = dashboard.get_data(as_text=True)
+        self.assertIn("Показать 2D-схему зала", dashboard_html)
+        self.assertIn("Музеи и выставки", dashboard_html)
+        self.assertIn("Для детей", dashboard_html)
+        self.assertNotIn('name="venue"', dashboard_html)
+        self.assertEqual(
+            dashboard_html.count('class="seat-cell seat-cell--free"'),
+            1200,
+        )
+        return self.csrf_token(dashboard)
 
     def test_admin_requires_login_and_csrf(self):
         response = self.client.get("/admin/")
@@ -70,15 +86,33 @@ class AdminPanelTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_weak_admin_configuration_is_rejected(self):
+        self.app.config["ADMIN_PASSWORD"] = "abc"
+        response = self.client.get("/admin/login")
+        self.assertEqual(response.status_code, 503)
+
+        self.app.config["ADMIN_PASSWORD"] = "four"
+        response = self.client.get("/admin/login")
+        self.assertEqual(response.status_code, 200)
+
+    def test_public_catalog_and_event_page_still_render(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Каталог мероприятий", response.get_data(as_text=True))
+
+        response = self.client.get("/event/1")
+        self.assertEqual(response.status_code, 200)
+
     def test_event_and_seat_lifecycle(self):
         token = self.login()
         event_data = {
             "csrf_token": token,
             "title": "Тестовый концерт",
-            "category": "Концерт",
-            "venue": "Тестовый зал",
+            "category": "Кино",
             "event_date": "2027-01-15T19:30",
             "price": "250",
+            "duration_minutes": "120",
+            "age_limit": "6",
         }
         response = self.client.post("/admin/events", data=event_data)
         self.assertEqual(response.status_code, 303)
@@ -91,6 +125,9 @@ class AdminPanelTests(unittest.TestCase):
             ).fetchone()
             self.assertIsNotNone(event)
             event_id = event["id"]
+            self.assertEqual(event["venue"], DEFAULT_VENUE)
+            self.assertEqual(event["duration_minutes"], 120)
+            self.assertEqual(event["age_limit"], 6)
             self.assertEqual(
                 db.execute(
                     "SELECT COUNT(*) FROM seats WHERE event_id = ?",
@@ -103,6 +140,19 @@ class AdminPanelTests(unittest.TestCase):
                 "AND seat_num = 1",
                 (event_id,),
             ).fetchone()["id"]
+            seat_prices = fetch_seats(db, event_id)
+            self.assertEqual(
+                next(seat["price"] for seat in seat_prices if seat["row_num"] == 1),
+                450,
+            )
+            self.assertEqual(
+                next(seat["price"] for seat in seat_prices if seat["row_num"] == 8),
+                350,
+            )
+            self.assertEqual(
+                next(seat["price"] for seat in seat_prices if seat["row_num"] == 15),
+                250,
+            )
         finally:
             db.close()
 
@@ -112,6 +162,16 @@ class AdminPanelTests(unittest.TestCase):
             data=update_data,
         )
         self.assertEqual(response.status_code, 303)
+        db = connect_db(str(self.database_path))
+        try:
+            self.assertIsNotNone(
+                db.execute(
+                    "SELECT id FROM events WHERE id = ? AND title = ?",
+                    (event_id, "Обновленный концерт"),
+                ).fetchone()
+            )
+        finally:
+            db.close()
 
         assign_data = {
             "csrf_token": token,
@@ -124,6 +184,9 @@ class AdminPanelTests(unittest.TestCase):
             data=assign_data,
         )
         self.assertEqual(response.status_code, 303)
+        dashboard_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn('class="seat-cell seat-cell--booked"', dashboard_html)
+        self.assertIn("Алишер", dashboard_html)
 
         db = connect_db(str(self.database_path))
         try:
@@ -133,8 +196,17 @@ class AdminPanelTests(unittest.TestCase):
             ).fetchone()
             self.assertEqual(booking["buyer_name"], "Алишер")
             self.assertTrue(booking["ticket_code"].startswith("SHN-"))
+            self.assertEqual(booking["price"], 450)
+            ticket_code = booking["ticket_code"]
         finally:
             db.close()
+
+        response = self.client.get(f"/ticket/{ticket_code}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn("450 сомони", response.get_data(as_text=True))
+        self.assertIn("2 ч", response.get_data(as_text=True))
+        self.assertIn("6+", response.get_data(as_text=True))
 
         owner_data = {
             "csrf_token": token,
@@ -146,12 +218,25 @@ class AdminPanelTests(unittest.TestCase):
             data=owner_data,
         )
         self.assertEqual(response.status_code, 303)
+        db = connect_db(str(self.database_path))
+        try:
+            owner = db.execute(
+                "SELECT buyer_name FROM bookings WHERE event_id = ? AND seat_id = ?",
+                (event_id, seat_id),
+            ).fetchone()
+            self.assertEqual(owner["buyer_name"], "Фаррух")
+        finally:
+            db.close()
 
         response = self.client.post(
             f"/admin/events/{event_id}/seats/{seat_id}/release",
             data={"csrf_token": token},
         )
         self.assertEqual(response.status_code, 303)
+        self.assertEqual(
+            self.client.get(f"/ticket/{ticket_code}").status_code,
+            404,
+        )
 
         response = self.client.post(
             f"/admin/events/{event_id}/seats",
@@ -186,6 +271,79 @@ class AdminPanelTests(unittest.TestCase):
                 ).fetchone()[0],
                 0,
             )
+        finally:
+            db.close()
+
+    def test_deleting_all_events_does_not_restore_demo_data(self):
+        db = connect_db(str(self.database_path))
+        try:
+            event_ids = [
+                row["id"] for row in db.execute("SELECT id FROM events")
+            ]
+            for event_id in event_ids:
+                self.assertTrue(delete_event(db, event_id))
+        finally:
+            db.close()
+
+        init_db(str(self.database_path))
+        db = connect_db(str(self.database_path))
+        try:
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM events").fetchone()[0],
+                0,
+            )
+        finally:
+            db.close()
+
+    def test_existing_bookings_keep_their_paid_price_after_migration(self):
+        legacy_path = Path(self.temp_dir.name) / "legacy.db"
+        legacy = sqlite3.connect(legacy_path)
+        legacy.executescript(
+            """
+            CREATE TABLE events (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL CHECK (category IN ('Концерт', 'Театр')),
+                venue TEXT NOT NULL,
+                event_date TEXT NOT NULL,
+                price INTEGER NOT NULL CHECK (price >= 0)
+            );
+            CREATE TABLE seats (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                row_num INTEGER NOT NULL,
+                seat_num INTEGER NOT NULL,
+                is_booked INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(event_id, row_num, seat_num)
+            );
+            CREATE TABLE bookings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_code TEXT NOT NULL UNIQUE,
+                event_id INTEGER NOT NULL REFERENCES events(id),
+                seat_id INTEGER NOT NULL UNIQUE REFERENCES seats(id),
+                buyer_name TEXT NOT NULL,
+                buyer_phone TEXT NOT NULL
+            );
+            INSERT INTO events VALUES
+                (1, 'Старое событие', 'Концерт', 'Старая площадка',
+                 '2027-01-15 19:30', 200);
+            INSERT INTO seats VALUES (1, 1, 1, 1, 1);
+            INSERT INTO bookings VALUES
+                (1, 'SHN-OLD123', 1, 1, 'Покупатель', '+992 90 123 45 67');
+            """
+        )
+        legacy.close()
+
+        init_db(str(legacy_path))
+        db = connect_db(str(legacy_path))
+        try:
+            booking = db.execute(
+                "SELECT price FROM bookings WHERE ticket_code = 'SHN-OLD123'"
+            ).fetchone()
+            event = db.execute("SELECT venue FROM events WHERE id = 1").fetchone()
+            self.assertEqual(booking["price"], 200)
+            self.assertEqual(event["venue"], DEFAULT_VENUE)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         finally:
             db.close()
 

@@ -17,6 +17,7 @@ import { createEventScene } from './event-scene.js';
         seat: document.getElementById('sel-seat'),
         note: document.getElementById('choice-note'),
         seatInput: document.getElementById('seat-id'),
+        price: document.getElementById('ticket-price'),
         buy: document.getElementById('buy-button'),
         form: document.getElementById('booking-form'),
     };
@@ -268,6 +269,7 @@ import { createEventScene } from './event-scene.js';
         ui.toast.hidden = true;
         ui.row.textContent = seat.data.row_num;
         ui.seat.textContent = seat.data.seat_num;
+        ui.price.textContent = `${seat.data.price} сомони`;
         ui.note.textContent = 'Заполните поля для билета.';
         ui.seatInput.value = seat.data.id;
         ui.buy.disabled = false;
@@ -295,6 +297,7 @@ import { createEventScene } from './event-scene.js';
         marker.visible = false;
         ui.row.textContent = '—';
         ui.seat.textContent = '—';
+        ui.price.textContent = `от ${EVENT.basePrice} сомони`;
         ui.seatInput.value = '';
         ui.buy.disabled = true;
         ui.exitSeat.hidden = true;

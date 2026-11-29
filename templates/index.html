@@ -153,9 +153,11 @@
                 <div class="card-body">
                     <h2>{{ event.title }}</h2>
                     <p class="meta">🗓 {{ event.event_date | ru_date }}</p>
+                    <p class="meta">⌛ {{ event.duration_minutes | duration_label }} ·
+                       {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
                     <div class="card-footer">
                         <div>
-                            <div class="price">{{ event.price }} <small>сомони</small></div>
+                            <div class="price">от {{ event.price }} <small>сомони</small></div>
                             <span class="free {{ 'free--none' if event.free_seats == 0 }}">{{ event.free_seats | free_seats_label }}</span>
                         </div>
                         {% if event.free_seats %}
