@@ -1,7 +1,9 @@
+import json
 import secrets
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import date, timedelta
+from pathlib import Path
 
 from flask import abort, current_app, g
 
@@ -135,6 +137,47 @@ def insert_event_seats(db, event_id, venue, ignore_existing=False):
     )
 
 
+def import_ticketon_events(db):
+    catalog_path = Path(__file__).with_name("ticketon_events.json")
+    with catalog_path.open(encoding="utf-8") as file:
+        catalog_events = json.load(file)
+
+    marker = "ticketon_bookable_events_imported"
+    with transaction(db):
+        imported = db.execute(
+            "SELECT 1 FROM app_state WHERE key = ?", (marker,)
+        ).fetchone()
+        if imported is not None:
+            return
+
+        for event in catalog_events:
+            price = event["price"]
+            cursor = db.execute(
+                "INSERT INTO events "
+                "(title, category, venue, event_date, price, price_middle, "
+                "price_front, duration_minutes, age_limit, poster_image) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    event["title"],
+                    event["category"],
+                    event["venue"],
+                    event["event_date"],
+                    price,
+                    price,
+                    price,
+                    None,
+                    event["age_limit"],
+                    event["poster_image"],
+                ),
+            )
+            insert_event_seats(db, cursor.lastrowid, event["venue"])
+
+        db.execute(
+            "INSERT INTO app_state (key, value) VALUES (?, '1')",
+            (marker,),
+        )
+
+
 def migrate_events_schema(db):
     columns = {
         row["name"] for row in db.execute("PRAGMA table_info(events)")
@@ -261,6 +304,7 @@ def init_db(db_path=DB_PATH):
                 (DEFAULT_VENUE, *VENUES),
             )
             ensure_halls(db)
+        import_ticketon_events(db)
 
 
 def create_event(

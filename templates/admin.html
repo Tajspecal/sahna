@@ -71,7 +71,7 @@
                     </label>
                     <label>
                         Длительность (минуты)
-                        <input name="duration_minutes" type="number" min="1" max="1440" step="1" required
+                        <input name="duration_minutes" type="number" min="1" max="1440" step="1"
                                value="{{ edit_event.duration_minutes if edit_event and edit_event.duration_minutes else '' }}">
                     </label>
                     <label>
@@ -177,14 +177,19 @@
                                 {% for row in seat_maps[event.id] %}
                                 <div class="seat-map-row">
                                     <span class="seat-row-number">{{ loop.index }}</span>
-                                    <div class="seat-map-cells" style="--seat-count: {{ row|length }}">
-                                        {% for seat in row %}
+                                    <div class="seat-map-cells"
+                                         style="--left-seat-count: {{ row.left_count }}; --right-seat-count: {{ row.right_count }}; --row-width: {{ row.width_percent }}%">
+                                        {% for seat in row.seats %}
                                         <span
                                             class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}{% if not seat.is_booked %} seat-cell--price-colored seat-cell--price-{{ seat.price_tier }}{% endif %}"
+                                            style="--seat-curve: {{ seat.curve_offset }}px"
                                             role="img"
                                             aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}"
                                             title="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}">
                                         </span>
+                                        {% if loop.index == row.left_count %}
+                                        <span class="seat-map-aisle" aria-hidden="true"></span>
+                                        {% endif %}
                                         {% endfor %}
                                     </div>
                                 </div>

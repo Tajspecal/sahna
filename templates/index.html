@@ -205,10 +205,10 @@
         </div>
     </header>
 
-    {% if events | selectattr('poster_image') | list %}
+    {% if display_events | selectattr('poster_image') | list %}
     <section class="featured" aria-label="Рекомендуемые мероприятия">
         <div class="featured-track" id="featured-track">
-            {% for event in events if event.poster_image %}
+            {% for event in display_events if event.poster_image %}
             <article class="feature-slide" data-feature-slide>
                 <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="eager">
             </article>
@@ -218,7 +218,7 @@
     {% endif %}
 
     <main>
-        {% if events %}
+        {% if display_events %}
         <section class="date-calendar" aria-label="Календарь мероприятий">
             <div class="calendar-top">
                 <p class="calendar-month" id="calendar-month"></p>
@@ -242,7 +242,7 @@
                     aria-expanded="false" aria-controls="filters-panel">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"></path></svg>
                 <span>Фильтры</span>
-                <span class="filter-count" id="filter-count" aria-live="polite">{{ events | length }}</span>
+                <span class="filter-count" id="filter-count" aria-live="polite">{{ event_count }}</span>
             </button>
         </div>
 
@@ -251,7 +251,7 @@
                 Категория
                 <select id="filter-category">
                     <option value="">Все категории</option>
-                    {% for category in events | map(attribute="category") | unique | sort %}
+                    {% for category in categories %}
                     <option value="{{ category }}">{{ category }}</option>
                     {% endfor %}
                 </select>
@@ -260,7 +260,7 @@
                 Место проведения
                 <select id="filter-venue">
                     <option value="">Все места</option>
-                    {% for venue in events | map(attribute="venue") | unique | sort %}
+                    {% for venue in venues %}
                     <option value="{{ venue }}">{{ venue }}</option>
                     {% endfor %}
                 </select>
@@ -268,9 +268,9 @@
             <button class="filter-reset" id="filter-reset" type="button">Сбросить</button>
         </section>
 
-        {% if events %}
+        {% if display_events %}
         <div class="grid" id="event-grid">
-            {% for event in events %}
+            {% for event in display_events %}
             <article class="card event-card" data-category="{{ event.category }}" data-venue="{{ event.venue }}" data-date="{{ event.event_date[:10] }}">
                 <div class="poster {{ 'poster--curtain' if not event.poster_image else '' }}">
                     {% if event.poster_image %}
@@ -286,7 +286,14 @@
                     <p class="meta">📍 {{ event.venue }}</p>
                     <div class="card-footer">
                         <div>
+                            {% if event.price == 0 %}
+                            <div class="price">Бесплатно</div>
+                            {% else %}
                             <div class="price">от {{ event.price }} <small>сомони</small></div>
+                            {% endif %}
+                            {% if event.is_ticketon %}
+                            <span class="free free--none">Афиша Ticketon</span>
+                            {% endif %}
                             <span class="free {{ 'free--none' if event.free_seats == 0 }}">{{ event.free_seats | free_seats_label }}</span>
                         </div>
                         {% if event.free_seats %}

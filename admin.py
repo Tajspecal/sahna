@@ -1,4 +1,5 @@
 import hmac
+import math
 import os
 import re
 import secrets
@@ -149,11 +150,14 @@ def _event_values():
             "Цена задних рядов должна быть не выше средней, "
             "а средней — не выше передней."
         )
-    if not re.fullmatch(r"[0-9]{1,4}", duration_raw):
-        raise ValueError("Укажите длительность в минутах.")
-    duration_minutes = int(duration_raw)
-    if not 1 <= duration_minutes <= MAX_DURATION_MINUTES:
-        raise ValueError("Длительность должна быть от 1 до 1440 минут.")
+    if duration_raw:
+        if not re.fullmatch(r"[0-9]{1,4}", duration_raw):
+            raise ValueError("Укажите длительность в минутах.")
+        duration_minutes = int(duration_raw)
+        if not 1 <= duration_minutes <= MAX_DURATION_MINUTES:
+            raise ValueError("Длительность должна быть от 1 до 1440 минут.")
+    else:
+        duration_minutes = None
     if not re.fullmatch(r"[0-9]{1,2}", age_raw):
         raise ValueError("Выберите возрастное ограничение.")
     age_limit = int(age_raw)
@@ -288,10 +292,19 @@ def dashboard():
         """
     ).fetchall()
 
-    seat_maps = {
-        event["id"]: [[] for _ in VENUE_LAYOUTS[event["venue"]]["row_seat_counts"]]
-        for event in events
-    }
+    seat_maps = {}
+    for event in events:
+        row_seat_counts = VENUE_LAYOUTS[event["venue"]]["row_seat_counts"]
+        widest_row = max(row_seat_counts)
+        seat_maps[event["id"]] = [
+            {
+                "seats": [],
+                "left_count": (seat_count + 1) // 2,
+                "right_count": seat_count // 2,
+                "width_percent": round(seat_count / widest_row * 100, 2),
+            }
+            for seat_count in row_seat_counts
+        ]
     seats = db.execute(
         """
         SELECT s.event_id, s.row_num, s.seat_num, s.is_booked,
@@ -325,7 +338,38 @@ def dashboard():
             venue,
             seat_data["row_num"],
         )
-        seat_maps[seat["event_id"]][seat["row_num"] - 1].append(seat_data)
+        seat_maps[seat["event_id"]][seat["row_num"] - 1]["seats"].append(seat_data)
+
+    # Match the curved rows and central aisle used by event-scene.js.
+    arc_center_z = -32
+    first_row_z = 3
+    row_depth = 1.15
+    seat_spacing = 0.9
+    aisle_width = 1.8
+    for rows in seat_maps.values():
+        for row_index, row in enumerate(rows):
+            radius = first_row_z - arc_center_z + row_index * row_depth
+            offsets = []
+            for seat_index in range(len(row["seats"])):
+                if seat_index < row["left_count"]:
+                    offset = -(
+                        aisle_width / 2
+                        + (row["left_count"] - seat_index - 0.5) * seat_spacing
+                    )
+                else:
+                    offset = (
+                        aisle_width / 2
+                        + (seat_index - row["left_count"] + 0.5) * seat_spacing
+                    )
+                offsets.append(offset)
+
+            depths = [
+                arc_center_z + radius * math.cos(offset / radius)
+                for offset in offsets
+            ]
+            row_center = sum(depths) / len(depths)
+            for seat, depth in zip(row["seats"], depths):
+                seat["curve_offset"] = round((depth - row_center) * 6, 1)
 
     edit_event = None
     edit_id_raw = request.args.get("edit_id")

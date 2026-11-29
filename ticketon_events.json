@@ -1,0 +1,146 @@
+[
+  {
+    "title": "National Museum of Tajikistan",
+    "category": "Музеи и выставки",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 08:00",
+    "price": 0,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_national_museum.jpg"
+  },
+  {
+    "title": "National Museum of Antiquities of Tajikistan",
+    "category": "Музеи и выставки",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 09:00",
+    "price": 0,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_antiquities_museum.png"
+  },
+  {
+    "title": "M. S. Andreev Museum of Ethnography",
+    "category": "Музеи и выставки",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 10:00",
+    "price": 1,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_ethnography_museum.jpg"
+  },
+  {
+    "title": "Contact Zoo Dushanbe",
+    "category": "Досуг и развлечения",
+    "venue": "Касри Джавонон Худжанд",
+    "event_date": "2026-11-30 10:00",
+    "price": 25,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_contact_zoo.jpg"
+  },
+  {
+    "title": "Turbozavry. Superfilm",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 10:10",
+    "price": 35,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_turbozavry.jpg"
+  },
+  {
+    "title": "The Best Summer Ever",
+    "category": "Кино",
+    "venue": "Касри Джавонон Худжанд",
+    "event_date": "2026-11-30 10:20",
+    "price": 35,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_best_summer.jpg"
+  },
+  {
+    "title": "Ebenezer",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 10:30",
+    "price": 35,
+    "age_limit": 12,
+    "poster_image": "uploads/posters/ticketon_ebenezer.jpg"
+  },
+  {
+    "title": "How to Rob a Bank",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 13:55",
+    "price": 45,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_how_to_rob_a_bank.jpg"
+  },
+  {
+    "title": "The Cat in the Hat",
+    "category": "Кино",
+    "venue": "Касри Джавонон Худжанд",
+    "event_date": "2026-11-30 14:10",
+    "price": 45,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_cat_in_the_hat.jpg"
+  },
+  {
+    "title": "The Twilight Saga: Eclipse",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 16:20",
+    "price": 45,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_twilight_eclipse.jpg"
+  },
+  {
+    "title": "The Influencer Project",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-11-30 18:40",
+    "price": 55,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_influencer_project.jpg"
+  },
+  {
+    "title": "NAQSH ART PARTY",
+    "category": "Досуг и развлечения",
+    "venue": "Касри Джавонон Худжанд",
+    "event_date": "2026-12-06 14:00",
+    "price": 250,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_naqsh_art_party.jpg"
+  },
+  {
+    "title": "Anna Egoyan in Dushanbe - 'Love Through Time'",
+    "category": "Концерт",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-07 19:00",
+    "price": 200,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_anna_egoyan.jpg"
+  },
+  {
+    "title": "TARONA MUSIC AWARD 2026",
+    "category": "Концерт",
+    "venue": "Касри Джавонон Худжанд",
+    "event_date": "2026-12-11 18:00",
+    "price": 200,
+    "age_limit": 12,
+    "poster_image": "uploads/posters/ticketon_tarona_music_award.jpg"
+  },
+  {
+    "title": "MARKETING FORUM 2026",
+    "category": "Знания и навыки",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-12 09:00",
+    "price": 270,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_marketing_forum.jpg"
+  },
+  {
+    "title": "Elman in Dushanbe",
+    "category": "Концерт",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2027-03-14 17:00",
+    "price": 306,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_elman.jpg"
+  }
+]

@@ -1,4 +1,6 @@
+import json
 import re
+from pathlib import Path
 
 from flask import Blueprint, abort, make_response, redirect, render_template, request, url_for
 
@@ -27,8 +29,28 @@ def index():
         ORDER BY e.event_date, e.id
         """
     ).fetchall()
+    catalog_path = Path(__file__).with_name("ticketon_events.json")
+    with catalog_path.open(encoding="utf-8") as file:
+        catalog_events = json.load(file)
 
-    return render_template("index.html", events=events)
+    ticketon_posters = {
+        event["poster_image"] for event in catalog_events
+    }
+    display_events = []
+    for event in events:
+        display_event = dict(event)
+        display_event["is_ticketon"] = event["poster_image"] in ticketon_posters
+        display_events.append(display_event)
+    display_events.sort(key=lambda event: event["event_date"])
+
+    return render_template(
+        "index.html",
+        events=events,
+        display_events=display_events,
+        event_count=len(display_events),
+        categories=sorted({event["category"] for event in display_events}),
+        venues=sorted({event["venue"] for event in display_events}),
+    )
 
 
 @main.route("/event/<int:event_id>", methods=["GET", "POST"])

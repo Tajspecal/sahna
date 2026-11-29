@@ -174,8 +174,19 @@ input, select {
 .seat-map { display: grid; gap: 4px; }
 .seat-map-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
 .seat-row-number { color: var(--muted); font-size: 10px; text-align: right; }
-.seat-map-cells { display: grid; grid-template-columns: repeat(var(--seat-count, 20), minmax(0, 1fr)); gap: clamp(2px, .5vw, 5px); }
-.seat-cell { display: block; width: 100%; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
+.seat-map-cells {
+    display: grid;
+    width: var(--row-width, 100%);
+    margin-inline: auto;
+    grid-template-columns:
+        repeat(var(--left-seat-count), minmax(0, 1fr))
+        minmax(10px, 2fr)
+        repeat(var(--right-seat-count), minmax(0, 1fr));
+    align-items: center;
+    gap: clamp(2px, .5vw, 5px);
+}
+.seat-map-aisle { display: block; min-width: 0; }
+.seat-cell { display: block; width: 100%; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; transform: translateY(var(--seat-curve, 0px)); }
 .seat-cell--free { background: #318b62; }
 .seat-cell--booked { background: #b94d55; }
 .seat-cell--price-back { background: #43bd78; }

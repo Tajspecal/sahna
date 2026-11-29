@@ -76,10 +76,26 @@ class AdminPanelTests(unittest.TestCase):
         self.assertIn('name="price_front"', dashboard_html)
         self.assertIn('name="poster_image"', dashboard_html)
         self.assertIn('enctype="multipart/form-data"', dashboard_html)
+        db = connect_db(str(self.database_path))
+        try:
+            expected_seats = db.execute(
+                "SELECT COUNT(*) FROM seats WHERE is_booked = 0"
+            ).fetchone()[0]
+            expected_rows = sum(
+                len(VENUE_LAYOUTS[row["venue"]]["row_seat_counts"])
+                for row in db.execute("SELECT venue FROM events")
+            )
+        finally:
+            db.close()
         self.assertEqual(
             dashboard_html.count("seat-cell--price-colored"),
-            1200,
+            expected_seats,
         )
+        self.assertEqual(
+            dashboard_html.count('class="seat-map-aisle"'),
+            expected_rows,
+        )
+        self.assertIn("--seat-curve:", dashboard_html)
         return self.csrf_token(dashboard)
 
     def test_admin_requires_login_and_csrf(self):
@@ -142,6 +158,53 @@ class AdminPanelTests(unittest.TestCase):
         )
         self.assertIsNotNone(event_json)
         self.assertTrue(json.loads(event_json.group(1))["priceZonesColored"])
+
+    def test_imported_event_can_be_edited_without_a_duration(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            event = dict(
+                db.execute(
+                    "SELECT id, title, category, venue, event_date, price, "
+                    "price_middle, price_front, age_limit "
+                    "FROM events WHERE poster_image = ?",
+                    ("uploads/posters/ticketon_cat_in_the_hat.jpg",),
+                ).fetchone()
+            )
+        finally:
+            db.close()
+
+        edit_page = self.client.get(f"/admin/?edit_id={event['id']}")
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertIn("The Cat in the Hat", edit_page.get_data(as_text=True))
+
+        event.update(
+            {
+                "csrf_token": token,
+                "title": "The Cat in the Hat — updated",
+                "event_date": event["event_date"].replace(" ", "T"),
+                "age_limit": str(event["age_limit"]),
+                "price": str(event["price"]),
+                "price_middle": str(event["price_middle"]),
+                "price_front": str(event["price_front"]),
+            }
+        )
+        response = self.client.post(
+            f"/admin/events/{event['id']}/edit",
+            data=event,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        db = connect_db(str(self.database_path))
+        try:
+            updated = db.execute(
+                "SELECT title, duration_minutes FROM events WHERE id = ?",
+                (event["id"],),
+            ).fetchone()
+            self.assertEqual(updated["title"], "The Cat in the Hat — updated")
+            self.assertIsNone(updated["duration_minutes"])
+        finally:
+            db.close()
 
     def test_promo_image_upload_is_used_and_removed_with_event(self):
         token = self.login()
