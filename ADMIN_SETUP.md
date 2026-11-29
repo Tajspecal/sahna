@@ -1,31 +1,30 @@
 # Admin panel setup
 
-The admin panel is available at `http://127.0.0.1:5000/admin`. It is disabled
-until all three environment variables are set:
+The admin panel is available at `http://127.0.0.1:5000/admin`. The app reads
+settings from a local `.env` file when it starts. Copy `.env.example` to `.env`,
+then set these values:
 
 - `SECRET_KEY`: a persistent, randomly generated Flask session-signing key.
 - `ADMIN_USERNAME`: the admin login.
 - `ADMIN_PASSWORD`: an admin password of at least 4 characters. A longer,
   unique password is strongly recommended.
 
-For a local PowerShell session, set them without putting the password in the
-command history:
+Generate a signing key in PowerShell:
 
 ```powershell
-if (-not $env:SECRET_KEY) {
-    $env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
-}
-$env:ADMIN_USERNAME = Read-Host "Admin login"
-$env:ADMIN_PASSWORD = python -c "import getpass; print(getpass.getpass('Admin password: '))"
-python app.py
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"
+notepad .env
 ```
 
-If the app is already running, stop it with `Ctrl+C` before starting it again
-with these variables.
+Put the generated key in `SECRET_KEY`, choose a login and a unique password,
+then save `.env`. Install dependencies with `pip install -r requirements.txt`.
+If the app is already running, stop it with `Ctrl+C` and restart it using
+`python app.py`.
 
-The conditional reuses the key when restarting from the same PowerShell window.
-If you need to reuse it in a new window, configure it as a Windows user
-environment variable. Never commit these values.
+Keep `.env` private and never commit it; it is excluded by `.gitignore`.
+Environment variables already set in the process take precedence over values
+in `.env`.
 When serving the site over HTTPS, set `SESSION_COOKIE_SECURE=1` before startup.
 The development server binds to `127.0.0.1`; do not expose it directly to the
 public internet.

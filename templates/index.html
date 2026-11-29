@@ -73,17 +73,9 @@
             text-transform: uppercase;
         }
         .featured { position: relative; width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 20px auto 24px; }
-        .featured-track { display: flex; gap: 16px; overflow: hidden; scroll-behavior: smooth; scroll-snap-type: x mandatory; }
-        .feature-slide { position: relative; isolation: isolate; display: flex; flex: 0 0 calc((100% - 32px) / 3); min-width: 0; height: clamp(250px, 30vw, 380px); align-items: flex-end; overflow: hidden; border-radius: 22px; background: repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px); color: #fff; scroll-snap-align: start; }
-        .feature-slide-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .feature-slide::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .06) 20%, rgba(0, 0, 0, .82)); content: ""; }
-        .feature-copy { width: 100%; padding: 22px; }
-        .feature-copy h2 { margin-bottom: 14px; font-size: clamp(18px, 2vw, 26px); line-height: 1.18; text-shadow: 0 2px 12px #000; }
-        .feature-link { display: inline-block; padding: 10px 18px; border-radius: 12px; background: #43b975; color: #fff; font-size: 14px; font-weight: 800; }
-        .feature-arrow { position: absolute; z-index: 2; top: 50%; display: grid; width: 42px; height: 42px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: #fff; color: #15191d; font-size: 24px; cursor: pointer; box-shadow: 0 3px 14px rgba(0, 0, 0, .2); }
-        .feature-arrow--prev { left: 12px; }
-        .feature-arrow--next { right: 12px; }
-        .feature-arrow[hidden] { display: none; }
+        .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow: clip; transition: transform .7s ease-in-out; }
+        .feature-slide { position: relative; isolation: isolate; display: flex; flex: 0 0 calc((100% - 32px) / 3); min-width: 0; aspect-ratio: 5 / 7; overflow: hidden; border-radius: 22px; background: repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px); }
+        .feature-slide-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #10090a; }
         .date-calendar { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 28px; padding: 18px 22px; overflow: hidden; border-radius: 22px; background: #fff; color: #15191d; }
         .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
         .calendar-month { color: #66717e; font-size: 13px; font-weight: 700; text-transform: capitalize; }
@@ -130,8 +122,8 @@
         }
         .card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(21, 26, 32, .14); }
         .event-card[hidden] { display: none; }
-        .poster { position: relative; isolation: isolate; aspect-ratio: .8; max-height: 360px; min-height: 0; overflow: hidden; border-radius: 24px; background: #260a10; }
-        .poster-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .poster { position: relative; isolation: isolate; aspect-ratio: 5 / 7; min-height: 0; overflow: hidden; border-radius: 24px; background: #260a10; }
+        .poster-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
         .poster--curtain {
             background:
                 radial-gradient(ellipse at 50% 78%, rgba(209, 157, 83, .3), transparent 40%),
@@ -164,9 +156,10 @@
         .footer-column a { color: #46505d; font-size: 14px; }
         .footer-column a:hover { color: #111820; text-decoration: underline; }
         .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid #e5e8eb; color: #68717d; font-size: 12px; }
+        @media (min-width: 1201px) {
+            .feature-slide { flex-basis: calc((100% - 48px) / 4); }
+        }
         @media (max-width: 900px) {
-            .feature-slide { flex-basis: calc((100% - 16px) / 2); height: 270px; }
-            .feature-copy { padding: 16px; }
             .date-calendar { padding: 14px 16px; }
             .grid { gap: 10px; }
             .card-body { padding: 12px 12px 14px; }
@@ -179,7 +172,7 @@
         }
         @media (max-width: 620px) {
             .featured { margin-top: 14px; }
-            .feature-slide { flex-basis: 100%; height: 260px; }
+            .feature-slide { flex-basis: calc((100% - 16px) / 2); }
             .date-calendar { border-radius: 18px; padding: 12px; }
             .calendar-day { flex-basis: 48px; }
             .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -212,23 +205,15 @@
         </div>
     </header>
 
-    {% if events %}
+    {% if events | selectattr('poster_image') | list %}
     <section class="featured" aria-label="Рекомендуемые мероприятия">
         <div class="featured-track" id="featured-track">
-            {% for event in events %}
+            {% for event in events if event.poster_image %}
             <article class="feature-slide" data-feature-slide>
-                {% if event.poster_image %}
-                <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
-                {% endif %}
-                <div class="feature-copy">
-                    <h2>{{ event.title }}</h2>
-                    <a class="feature-link" href="{{ url_for('main.event_page', event_id=event.id) }}">Выбрать место</a>
-                </div>
+                <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="eager">
             </article>
             {% endfor %}
         </div>
-        <button class="feature-arrow feature-arrow--prev" id="feature-prev" type="button" aria-label="Предыдущее мероприятие">‹</button>
-        <button class="feature-arrow feature-arrow--next" id="feature-next" type="button" aria-label="Следующее мероприятие">›</button>
     </section>
     {% endif %}
 
@@ -355,9 +340,46 @@
 
             if (!toggle || !panel || !categoryFilter || !venueFilter || !reset || !count || !empty) return;
 
+            const featuredTrack = document.getElementById("featured-track");
+            if (featuredTrack) {
+                const featuredSlides = Array.from(featuredTrack.querySelectorAll("[data-feature-slide]"));
+                if (featuredSlides.length > 0) {
+                    const slideWidth = featuredSlides[0].getBoundingClientRect().width;
+                    const gap = parseFloat(getComputedStyle(featuredTrack).columnGap) || 0;
+                    const slideStep = slideWidth + gap;
+                    const requiredWidth = (featuredSlides.length - 1) * slideStep + featuredTrack.clientWidth;
+                    const trackLeft = featuredTrack.getBoundingClientRect().left;
+
+                    while (
+                        featuredTrack.lastElementChild.getBoundingClientRect().right - trackLeft < requiredWidth
+                    ) {
+                        featuredSlides.forEach((slide) => {
+                            const clone = slide.cloneNode(true);
+                            clone.setAttribute("aria-hidden", "true");
+                            featuredTrack.appendChild(clone);
+                        });
+                    }
+
+                    if (featuredSlides.length > 1) {
+                        const slideCount = featuredSlides.length;
+                        let slideIndex = 0;
+                        let direction = 1;
+                        window.setInterval(() => {
+                            if (slideIndex === slideCount - 1) direction = -1;
+                            else if (slideIndex === 0) direction = 1;
+                            slideIndex += direction;
+
+                            const currentSlideWidth = featuredSlides[0].getBoundingClientRect().width;
+                            featuredTrack.style.transform =
+                                `translateX(-${slideIndex * (currentSlideWidth + gap)}px)`;
+                        }, 4000);
+                    }
+                }
+            }
+
             const calendar = document.getElementById("calendar-days");
             const calendarAll = document.getElementById("calendar-all");
-            const calendarMonth = document.getElementBy("calendar-month");
+            const calendarMonth = document.getElementById("calendar-month");
             const calendarPrev = document.getElementById("calendar-prev");
             const calendarNext = document.getElementById("calendar-next");
             const calendarPicker = document.getElementById("calendar-picker");
@@ -494,6 +516,10 @@
             reset.addEventListener("click", () => {
                 categoryFilter.value = "";
                 venueFilter.value = "";
+                selectedDate = null;
+                calendarAll.setAttribute("aria-pressed", "true");
+                calendarPicker.value = "";
+                renderCalendar();
                 applyFilters();
             });
 

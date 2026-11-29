@@ -2,6 +2,7 @@
 
 import os
 
+from dotenv import load_dotenv
 from flask import Flask
 
 from admin import admin
@@ -9,6 +10,9 @@ from config import DB_PATH
 from database import close_db, init_db
 from routes import main
 from template_filters import register_template_filters
+
+
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 def create_app(test_config=None):
