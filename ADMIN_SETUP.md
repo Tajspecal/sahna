@@ -33,7 +33,7 @@ public internet.
 The admin can add, edit, and delete catalog events. Deleting an event also
 deletes its bookings and invalidates their ticket codes.
 
-The venue is fixed to `Касри Джавонон Худжанд`. Enter the minimum price in
-somoni; rows 1–7 cost 200 more, rows 8–14 cost 100 more, and rows 15–20 use
-the minimum. Duration is entered in minutes, and age limits are selected from
-0+, 6+, 12+, 16+, and 18+.
+The venue is fixed to `Касри Джавонон Худжанд`. Set separate prices in somoni
+for rear rows 15–20, middle rows 8–14, and front rows 1–7. The admin form
+requires prices to increase from rear to front. Duration is entered in
+minutes, and age limits are selected from 0+, 6+, 12+, 16+, and 18+.

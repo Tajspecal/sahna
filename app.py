@@ -18,6 +18,7 @@ def create_app(test_config=None):
         ADMIN_USERNAME=os.environ.get("ADMIN_USERNAME"),
         ADMIN_PASSWORD=os.environ.get("ADMIN_PASSWORD"),
         DATABASE_PATH=DB_PATH,
+        TEMPLATES_AUTO_RELOAD=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",

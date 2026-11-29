@@ -41,45 +41,86 @@
                   action="{{ url_for('admin.edit_event_route', event_id=edit_event.id) if edit_event else url_for('admin.create_event_route') }}"
                   class="event-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <label>
-                    Название
-                    <input name="title" type="text" maxlength="120" required
-                           value="{{ edit_event.title if edit_event else '' }}">
-                </label>
-                <label>
-                    Категория
-                    <select name="category" required>
-                        {% for category in categories %}
-                        <option value="{{ category }}" {{ "selected" if edit_event and edit_event.category == category else "" }}>{{ category }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-                <label>
-                    Дата и время
-                    <input name="event_date" type="datetime-local" required
-                           value="{{ edit_event.event_date.replace(' ', 'T') if edit_event else '' }}">
-                </label>
-                <label>
-                    Длительность (минуты)
-                    <input name="duration_minutes" type="number" min="1" max="1440" step="1" required
-                           value="{{ edit_event.duration_minutes if edit_event and edit_event.duration_minutes else '' }}">
-                </label>
-                <label>
-                    Возрастное ограничение
-                    <select name="age_limit" required>
-                        <option value="" {{ "selected" if not edit_event or edit_event.age_limit is none else "" }}>Выберите</option>
-                        {% for age in age_limits %}
-                        <option value="{{ age }}" {{ "selected" if edit_event and edit_event.age_limit == age else "" }}>{{ age }}+</option>
-                        {% endfor %}
-                    </select>
-                </label>
-                <label>
-                    Минимальная цена, сомони
-                    <input name="price" type="number" min="0" step="1" required
-                           value="{{ edit_event.price if edit_event else 0 }}">
-                    <span class="field-hint">Ряды 1–7: +200 · 8–14: +100 · 15–20: базовая цена</span>
-                </label>
-                <button type="submit">{{ "Сохранить изменения" if edit_event else "Добавить мероприятие" }}</button>
+                <div class="event-form__details">
+                    <label>
+                        Название
+                        <input name="title" type="text" maxlength="120" required
+                               value="{{ edit_event.title if edit_event else '' }}">
+                    </label>
+                    <label>
+                        Категория
+                        <select name="category" required>
+                            {% for category in categories %}
+                            <option value="{{ category }}" {{ "selected" if edit_event and edit_event.category == category else "" }}>{{ category }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        Место проведения
+                        <select name="venue" required>
+                            <option value="{{ fixed_venue }}" selected>{{ fixed_venue }}</option>
+                        </select>
+                    </label>
+                    <label>
+                        Дата и время
+                        <input name="event_date" type="datetime-local" required
+                               value="{{ edit_event.event_date.replace(' ', 'T') if edit_event else '' }}">
+                    </label>
+                    <label>
+                        Длительность (минуты)
+                        <input name="duration_minutes" type="number" min="1" max="1440" step="1" required
+                               value="{{ edit_event.duration_minutes if edit_event and edit_event.duration_minutes else '' }}">
+                    </label>
+                    <label>
+                        Возрастное ограничение
+                        <select name="age_limit" required>
+                            <option value="" {{ "selected" if not edit_event or edit_event.age_limit is none else "" }}>Выберите</option>
+                            {% for age in age_limits %}
+                            <option value="{{ age }}" {{ "selected" if edit_event and edit_event.age_limit == age else "" }}>{{ age }}+</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+
+                <section class="price-section" aria-labelledby="price-section-title">
+                    <div class="price-section__heading">
+                        <div>
+                            <p class="eyebrow">Стоимость билетов</p>
+                            <h2 id="price-section-title">Тарифы по рядам</h2>
+                        </div>
+                        <p>Задайте цены вручную: задние ≤ средние ≤ передние.</p>
+                    </div>
+                    <div class="price-grid">
+                        <label>
+                            Задние ряды <span class="price-range">15–20</span>
+                            <span class="price-input">
+                                <input name="price" type="number" min="0" step="1" required
+                                       value="{{ edit_event.price if edit_event else '' }}">
+                                <span>сомони</span>
+                            </span>
+                        </label>
+                        <label>
+                            Средние ряды <span class="price-range">8–14</span>
+                            <span class="price-input">
+                                <input name="price_middle" type="number" min="0" step="1" required
+                                       value="{{ edit_event.price_middle if edit_event else '' }}">
+                                <span>сомони</span>
+                            </span>
+                        </label>
+                        <label>
+                            Передние ряды <span class="price-range">1–7</span>
+                            <span class="price-input">
+                                <input name="price_front" type="number" min="0" step="1" required
+                                       value="{{ edit_event.price_front if edit_event else '' }}">
+                                <span>сомони</span>
+                            </span>
+                        </label>
+                    </div>
+                </section>
+
+                <div class="form-actions">
+                    <button type="submit">{{ "Сохранить изменения" if edit_event else "Добавить мероприятие" }}</button>
+                </div>
             </form>
         </section>
 
@@ -100,6 +141,7 @@
                         <h3>{{ event.title }}</h3>
                         <p>{{ event.category }} · {{ event.venue }}</p>
                         <p>{{ event.event_date | ru_date }} · от {{ event.price }} сомони</p>
+                        <p>Задние: {{ event.price }} · Средние: {{ event.price_middle }} · Передние: {{ event.price_front }} сомони</p>
                         <p>{{ event.duration_minutes | duration_label }} ·
                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
                         <p class="muted">Свободно: {{ event.free_seats }} · Занято: {{ event.booked_seats }}</p>

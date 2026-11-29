@@ -18,10 +18,10 @@ from flask import (
 
 from config import (
     AGE_LIMITS,
+    DEFAULT_VENUE,
     EVENT_CATEGORIES,
     MAX_DURATION_MINUTES,
     MAX_SQLITE_INT,
-    PRICE_TIER_INCREMENT,
     ROWS_PER_HALL,
 )
 from database import (
@@ -110,8 +110,11 @@ def _parse_id(value, field_name):
 def _event_values():
     title = request.form.get("title", "").strip()
     category = request.form.get("category", "")
+    venue = request.form.get("venue", "")
     event_date = request.form.get("event_date", "")
-    price_raw = request.form.get("price", "")
+    back_price_raw = request.form.get("price", "")
+    middle_price_raw = request.form.get("price_middle", "")
+    front_price_raw = request.form.get("price_front", "")
     duration_raw = request.form.get("duration_minutes", "")
     age_raw = request.form.get("age_limit", "")
 
@@ -119,17 +122,28 @@ def _event_values():
         raise ValueError("Название должно содержать от 1 до 120 символов.")
     if category not in EVENT_CATEGORIES:
         raise ValueError("Выберите допустимую категорию.")
+    if venue != DEFAULT_VENUE:
+        raise ValueError("Выберите доступное место проведения.")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", event_date):
         raise ValueError("Укажите дату и время мероприятия.")
     try:
         normalized_date = datetime.strptime(event_date, "%Y-%m-%dT%H:%M")
     except ValueError as exc:
         raise ValueError("Укажите корректные дату и время.") from exc
-    if not re.fullmatch(r"[0-9]{1,19}", price_raw):
-        raise ValueError("Цена должна быть целым числом не меньше нуля.")
-    price = int(price_raw)
-    if price > MAX_SQLITE_INT - PRICE_TIER_INCREMENT * 2:
-        raise ValueError("Минимальная цена слишком велика.")
+    prices = []
+    for raw_price in (back_price_raw, middle_price_raw, front_price_raw):
+        if not re.fullmatch(r"[0-9]{1,19}", raw_price):
+            raise ValueError("Все три цены должны быть целыми числами не меньше нуля.")
+        price = int(raw_price)
+        if price > MAX_SQLITE_INT:
+            raise ValueError("Цена слишком велика.")
+        prices.append(price)
+    back_price, middle_price, front_price = prices
+    if not back_price <= middle_price <= front_price:
+        raise ValueError(
+            "Цена задних рядов должна быть не выше средней, "
+            "а средней — не выше передней."
+        )
     if not re.fullmatch(r"[0-9]{1,4}", duration_raw):
         raise ValueError("Укажите длительность в минутах.")
     duration_minutes = int(duration_raw)
@@ -145,7 +159,9 @@ def _event_values():
         title,
         category,
         normalized_date.strftime("%Y-%m-%d %H:%M"),
-        price,
+        back_price,
+        middle_price,
+        front_price,
         duration_minutes,
         age_limit,
     )
@@ -219,7 +235,8 @@ def dashboard():
     seats = db.execute(
         """
         SELECT s.event_id, s.row_num, s.seat_num, s.is_booked,
-               b.buyer_name, b.price AS paid_price, e.price AS base_price
+               b.buyer_name, b.price AS paid_price, e.price AS back_price,
+               e.price_middle, e.price_front
         FROM seats AS s
         LEFT JOIN bookings AS b ON b.seat_id = s.id
         JOIN events AS e ON e.id = s.event_id
@@ -228,12 +245,19 @@ def dashboard():
     ).fetchall()
     for seat in seats:
         seat_data = dict(seat)
-        base_price = seat_data.pop("base_price")
+        back_price = seat_data.pop("back_price")
+        middle_price = seat_data.pop("price_middle")
+        front_price = seat_data.pop("price_front")
         paid_price = seat_data.pop("paid_price")
         seat_data["price"] = (
             paid_price
             if paid_price is not None
-            else seat_price_for_row(base_price, seat_data["row_num"])
+            else seat_price_for_row(
+                back_price,
+                middle_price,
+                front_price,
+                seat_data["row_num"],
+            )
         )
         seat_maps[seat["event_id"]][seat["row_num"] - 1].append(seat_data)
 
@@ -254,6 +278,7 @@ def dashboard():
         seat_maps=seat_maps,
         categories=EVENT_CATEGORIES,
         age_limits=AGE_LIMITS,
+        fixed_venue=DEFAULT_VENUE,
     )
 
 

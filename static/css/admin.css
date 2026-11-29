@@ -68,14 +68,13 @@ h1, h2, h3, p { margin-top: 0; }
 .eyebrow { margin-bottom: 4px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .muted { color: var(--muted); }
 .count { color: var(--accent); font-weight: 800; white-space: nowrap; }
-.event-form {
+.event-form { display: grid; gap: 20px; }
+.event-form__details {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    align-items: end;
-    gap: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
 }
 label { display: grid; gap: 5px; font-size: 12px; font-weight: 800; }
-.field-hint { color: var(--muted); font-size: 11px; font-weight: 500; }
 input, select {
     width: 100%;
     min-height: 42px;
@@ -85,6 +84,42 @@ input, select {
     background: #10090a;
     color: var(--text);
 }
+.price-section {
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(16, 9, 10, .38);
+}
+.price-section__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.price-section__heading .eyebrow { margin-bottom: 2px; }
+.price-section__heading h2 { margin: 0; font-size: 22px; line-height: 1.15; }
+.price-section__heading > p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: right;
+}
+.price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.price-range { color: var(--muted); font-size: 11px; font-weight: 600; }
+.price-input { position: relative; display: block; }
+.price-input input { padding-right: 68px; }
+.price-input > span {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    transform: translateY(-50%);
+}
+.form-actions { display: flex; justify-content: flex-end; }
+.form-actions button { min-width: 220px; min-height: 46px; padding: 10px 20px; }
 .event-list { display: grid; gap: 10px; }
 .event-row {
     display: flex;
@@ -92,6 +127,7 @@ input, select {
     align-items: center;
     justify-content: space-between;
     gap: 18px;
+    min-width: 0;
     padding: 14px;
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -102,10 +138,24 @@ input, select {
 .event-info p { margin: 2px 0; color: var(--muted); font-size: 12px; }
 .event-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .event-actions form { margin: 0; }
-.hall-preview { flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: 12px; }
+.hall-preview {
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
 .hall-preview summary { color: var(--accent); font-size: 13px; font-weight: 800; cursor: pointer; }
 .hall-preview[open] summary { margin-bottom: 12px; }
-.hall-map { width: min(100%, 760px); margin: 0 auto; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #160e0f; }
+.hall-map {
+    width: min(100%, 760px);
+    min-width: 0;
+    margin: 0 auto;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #160e0f;
+}
 .stage-indicator {
     width: 52%;
     margin: 0 auto 14px;
@@ -137,8 +187,17 @@ input, select {
     .panel { padding: 16px; }
     .topbar { gap: 10px; padding-inline: 12px; }
     .topbar > span { font-size: 12px; }
+    .event-form__details, .price-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .price-section { padding: 14px; }
+    .price-section__heading { align-items: flex-start; flex-direction: column; gap: 6px; }
+    .price-section__heading > p { text-align: left; }
     .event-row { align-items: stretch; flex-direction: column; }
     .event-actions { width: 100%; }
     .event-actions .button, .event-actions form, .event-actions button { flex: 1; }
     .section-heading h1, .section-heading h2 { font-size: 25px; }
+}
+
+@media (max-width: 480px) {
+    .event-form__details, .price-grid { grid-template-columns: 1fr; }
+    .form-actions button { width: 100%; }
 }

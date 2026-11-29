@@ -12,7 +12,6 @@ from config import (
     FRONT_ROW_END,
     MAX_SQLITE_INT,
     MIDDLE_ROW_END,
-    PRICE_TIER_INCREMENT,
     ROWS_PER_HALL,
     SEATS_PER_ROW,
 )
@@ -26,6 +25,8 @@ CREATE TABLE IF NOT EXISTS events (
     venue       TEXT    NOT NULL,
     event_date  TEXT    NOT NULL,
     price       INTEGER NOT NULL CHECK (price >= 0),
+    price_middle INTEGER NOT NULL CHECK (price_middle >= 0),
+    price_front INTEGER NOT NULL CHECK (price_front >= 0),
     duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
     age_limit   INTEGER CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))
 );
@@ -97,16 +98,17 @@ def seed_demo_data(db):
 
     demo_events = (
         ("Большой праздничный концерт", "Концерт",
-         DEFAULT_VENUE, upcoming(7, "18:00"), 150),
+         DEFAULT_VENUE, upcoming(7, "18:00"), 150, 250, 350),
         ("Балет «Лейли и Меджнун»", "Театр",
-         DEFAULT_VENUE, upcoming(14, "17:00"), 120),
+         DEFAULT_VENUE, upcoming(14, "17:00"), 120, 220, 320),
         ("Симфонический вечер при свечах", "Концерт",
-         DEFAULT_VENUE, upcoming(21, "19:00"), 100),
+         DEFAULT_VENUE, upcoming(21, "19:00"), 100, 200, 300),
     )
 
     db.executemany(
-        "INSERT INTO events (title, category, venue, event_date, price) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO events "
+        "(title, category, venue, event_date, price, price_middle, price_front) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
         demo_events,
     )
 
@@ -139,6 +141,31 @@ def migrate_events_schema(db):
             "ALTER TABLE events ADD COLUMN age_limit INTEGER "
             "CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))"
         )
+    if "price_middle" not in columns:
+        db.execute(
+            "ALTER TABLE events ADD COLUMN price_middle INTEGER "
+            "CHECK (price_middle IS NULL OR price_middle >= 0)"
+        )
+    if "price_front" not in columns:
+        db.execute(
+            "ALTER TABLE events ADD COLUMN price_front INTEGER "
+            "CHECK (price_front IS NULL OR price_front >= 0)"
+        )
+
+    for event in db.execute(
+        "SELECT id, price, price_middle, price_front FROM events"
+    ).fetchall():
+        middle_price = event["price_middle"]
+        front_price = event["price_front"]
+        if middle_price is None or front_price is None:
+            if middle_price is None:
+                middle_price = min(event["price"] + 100, MAX_SQLITE_INT)
+            if front_price is None:
+                front_price = min(event["price"] + 200, MAX_SQLITE_INT)
+            db.execute(
+                "UPDATE events SET price_middle = ?, price_front = ? WHERE id = ?",
+                (middle_price, front_price, event["id"]),
+            )
 
     table_sql = db.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'"
@@ -158,6 +185,8 @@ def migrate_events_schema(db):
                     venue TEXT NOT NULL,
                     event_date TEXT NOT NULL,
                     price INTEGER NOT NULL CHECK (price >= 0),
+                    price_middle INTEGER NOT NULL CHECK (price_middle >= 0),
+                    price_front INTEGER NOT NULL CHECK (price_front >= 0),
                     duration_minutes INTEGER
                         CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
                     age_limit INTEGER
@@ -169,8 +198,9 @@ def migrate_events_schema(db):
                 """
                 INSERT INTO events_new
                     (id, title, category, venue, event_date, price,
-                     duration_minutes, age_limit)
+                     price_middle, price_front, duration_minutes, age_limit)
                 SELECT id, title, category, venue, event_date, price,
+                       price_middle, price_front,
                        duration_minutes, age_limit
                 FROM events
                 """
@@ -218,13 +248,26 @@ def init_db(db_path=DB_PATH):
             ensure_halls(db)
 
 
-def create_event(db, title, category, event_date, price, duration_minutes, age_limit):
+def create_event(
+    db,
+    title,
+    category,
+    event_date,
+    price,
+    price_middle,
+    price_front,
+    duration_minutes,
+    age_limit,
+):
     with transaction(db):
         cursor = db.execute(
             "INSERT INTO events "
-            "(title, category, venue, event_date, price, duration_minutes, age_limit) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (title, category, DEFAULT_VENUE, event_date, price, duration_minutes, age_limit),
+            "(title, category, venue, event_date, price, price_middle, price_front, "
+            "duration_minutes, age_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                title, category, DEFAULT_VENUE, event_date, price,
+                price_middle, price_front, duration_minutes, age_limit,
+            ),
         )
         event_id = cursor.lastrowid
         db.executemany(
@@ -240,16 +283,26 @@ def create_event(db, title, category, event_date, price, duration_minutes, age_l
 
 
 def update_event(
-    db, event_id, title, category, event_date, price, duration_minutes, age_limit
+    db,
+    event_id,
+    title,
+    category,
+    event_date,
+    price,
+    price_middle,
+    price_front,
+    duration_minutes,
+    age_limit,
 ):
     with transaction(db):
         cursor = db.execute(
             "UPDATE events SET title = ?, category = ?, venue = ?, "
-            "event_date = ?, price = ?, duration_minutes = ?, age_limit = ? "
+            "event_date = ?, price = ?, price_middle = ?, price_front = ?, "
+            "duration_minutes = ?, age_limit = ? "
             "WHERE id = ?",
             (
                 title, category, DEFAULT_VENUE, event_date, price,
-                duration_minutes, age_limit, event_id,
+                price_middle, price_front, duration_minutes, age_limit, event_id,
             ),
         )
     return cursor.rowcount == 1
@@ -301,7 +354,8 @@ def fetch_event(db, event_id):
 def fetch_seats(db, event_id):
     rows = db.execute(
         """
-        SELECT s.id, s.row_num, s.seat_num, s.is_booked, e.price AS base_price
+        SELECT s.id, s.row_num, s.seat_num, s.is_booked,
+               e.price AS back_price, e.price_middle, e.price_front
         FROM seats AS s
         JOIN events AS e ON e.id = s.event_id
         WHERE s.event_id = ?
@@ -312,17 +366,22 @@ def fetch_seats(db, event_id):
     seats = []
     for row in rows:
         seat = dict(row)
-        seat["price"] = seat_price_for_row(seat.pop("base_price"), seat["row_num"])
+        seat["price"] = seat_price_for_row(
+            seat.pop("back_price"),
+            seat.pop("price_middle"),
+            seat.pop("price_front"),
+            seat["row_num"],
+        )
         seats.append(seat)
     return seats
 
 
-def seat_price_for_row(base_price, row_num):
+def seat_price_for_row(back_price, middle_price, front_price, row_num):
     if row_num <= FRONT_ROW_END:
-        return base_price + PRICE_TIER_INCREMENT * 2
+        return front_price
     if row_num <= MIDDLE_ROW_END:
-        return base_price + PRICE_TIER_INCREMENT
-    return base_price
+        return middle_price
+    return back_price
 
 
 def generate_ticket_code(db):
@@ -347,14 +406,19 @@ def book_seat(db, event_id, seat_id, name, phone):
 
         seat = db.execute(
             """
-            SELECT s.row_num, e.price AS base_price
+            SELECT s.row_num, e.price AS back_price, e.price_middle, e.price_front
             FROM seats AS s
             JOIN events AS e ON e.id = s.event_id
             WHERE s.id = ? AND s.event_id = ?
             """,
             (seat_id, event_id),
         ).fetchone()
-        price = seat_price_for_row(seat["base_price"], seat["row_num"])
+        price = seat_price_for_row(
+            seat["back_price"],
+            seat["price_middle"],
+            seat["price_front"],
+            seat["row_num"],
+        )
         code = generate_ticket_code(db)
         db.execute(
             "INSERT INTO bookings "

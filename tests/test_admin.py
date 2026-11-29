@@ -56,7 +56,13 @@ class AdminPanelTests(unittest.TestCase):
         self.assertIn("Показать 2D-схему зала", dashboard_html)
         self.assertIn("Музеи и выставки", dashboard_html)
         self.assertIn("Для детей", dashboard_html)
-        self.assertNotIn('name="venue"', dashboard_html)
+        self.assertEqual(dashboard_html.count('name="venue"'), 1)
+        self.assertIn(
+            f'<option value="{DEFAULT_VENUE}" selected>{DEFAULT_VENUE}</option>',
+            dashboard_html,
+        )
+        self.assertIn('name="price_middle"', dashboard_html)
+        self.assertIn('name="price_front"', dashboard_html)
         self.assertEqual(
             dashboard_html.count('class="seat-cell seat-cell--free"'),
             1200,
@@ -109,11 +115,19 @@ class AdminPanelTests(unittest.TestCase):
             "csrf_token": token,
             "title": "Тестовый концерт",
             "category": "Кино",
+            "venue": DEFAULT_VENUE,
             "event_date": "2027-01-15T19:30",
             "price": "250",
+            "price_middle": "350",
+            "price_front": "450",
             "duration_minutes": "120",
             "age_limit": "6",
         }
+        invalid_prices = dict(event_data, price_middle="200")
+        response = self.client.post("/admin/events", data=invalid_prices)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("Цена задних рядов", self.client.get("/admin/").get_data(as_text=True))
+
         response = self.client.post("/admin/events", data=event_data)
         self.assertEqual(response.status_code, 303)
 
@@ -126,6 +140,9 @@ class AdminPanelTests(unittest.TestCase):
             self.assertIsNotNone(event)
             event_id = event["id"]
             self.assertEqual(event["venue"], DEFAULT_VENUE)
+            self.assertEqual(event["price"], 250)
+            self.assertEqual(event["price_middle"], 350)
+            self.assertEqual(event["price_front"], 450)
             self.assertEqual(event["duration_minutes"], 120)
             self.assertEqual(event["age_limit"], 6)
             self.assertEqual(
@@ -200,6 +217,19 @@ class AdminPanelTests(unittest.TestCase):
             ticket_code = booking["ticket_code"]
         finally:
             db.close()
+
+        changed_prices = dict(
+            event_data,
+            title="Обновленный концерт",
+            price="300",
+            price_middle="400",
+            price_front="500",
+        )
+        response = self.client.post(
+            f"/admin/events/{event_id}/edit",
+            data=changed_prices,
+        )
+        self.assertEqual(response.status_code, 303)
 
         response = self.client.get(f"/ticket/{ticket_code}")
         self.assertEqual(response.status_code, 200)
@@ -341,8 +371,21 @@ class AdminPanelTests(unittest.TestCase):
                 "SELECT price FROM bookings WHERE ticket_code = 'SHN-OLD123'"
             ).fetchone()
             event = db.execute("SELECT venue FROM events WHERE id = 1").fetchone()
+            legacy_prices = fetch_seats(db, 1)
             self.assertEqual(booking["price"], 200)
             self.assertEqual(event["venue"], DEFAULT_VENUE)
+            self.assertEqual(
+                next(seat["price"] for seat in legacy_prices if seat["row_num"] == 15),
+                200,
+            )
+            self.assertEqual(
+                next(seat["price"] for seat in legacy_prices if seat["row_num"] == 8),
+                300,
+            )
+            self.assertEqual(
+                next(seat["price"] for seat in legacy_prices if seat["row_num"] == 1),
+                400,
+            )
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         finally:
             db.close()
