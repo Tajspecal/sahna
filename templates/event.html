@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ event.title }} — выбор места | SAHNA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/event.css') }}">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <main>
+        <div class="layout">
+            <section class="hall" id="hall" aria-label="3D-схема зала">
+                <div class="legend">
+                    <span><i style="background: var(--free)"></i>Свободно</span>
+                    <span><i style="background: var(--accent)"></i>Выбрано</span>
+                    <span><i style="background: var(--busy)"></i>Занято</span>
+                </div>
+                <div class="hint">Мышь — осмотр · ПКМ/два пальца — полёт · W A S D + Q E — движение · колесо — масштаб</div>
+                <div class="tooltip" id="tooltip" hidden></div>
+                <div class="toast" id="toast" role="status" hidden></div>
+                <div class="overlay" id="overlay">Загружаем 3D-зал…</div>
+            </section>
+
+            <aside class="panel" id="ticket-panel">
+                <div class="panel-head">
+                    <h2>Ваш билет</h2>
+                    <div class="panel-actions">
+                        <button type="button" class="panel-expand" id="panel-expand" aria-expanded="false">Развернуть</button>
+                        <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть билет и выйти из кресла">×</button>
+                    </div>
+                </div>
+                <p class="event-name">{{ event.title }}</p>
+
+                {% if error %}
+                <div class="error" role="alert">{{ error }}</div>
+                {% endif %}
+
+                <div class="choice" aria-live="polite">
+                    <div><span>Ряд</span><strong id="sel-row">—</strong></div>
+                    <div><span>Место</span><strong id="sel-seat">—</strong></div>
+                </div>
+                <p class="choice-note" id="choice-note">
+                    {% if seats | selectattr('is_booked', 'equalto', 0) | list %}
+                    Нажмите на свободное кресло в зале.
+                    {% else %}
+                    Все места на это мероприятие заняты.
+                    {% endif %}
+                </p>
+                <button type="button" class="seat-exit" id="seat-exit" hidden>Выйти из кресла</button>
+
+                <div class="total">
+                    <span>Цена билета</span>
+                    <strong>{{ event.price }} сомони</strong>
+                </div>
+
+                <div id="booking-fields" hidden>
+                    <form method="post" action="{{ url_for('main.event_page', event_id=event.id) }}" id="booking-form">
+                        <input type="hidden" name="seat_id" id="seat-id">
+
+                        <label for="buyer-name">Ваше имя</label>
+                        <input type="text" id="buyer-name" name="buyer_name" value="{{ form.name }}"
+                               minlength="2" maxlength="60" autocomplete="name" placeholder="Например, Фаррух" required>
+
+                        <label for="buyer-phone">Номер телефона</label>
+                        <input type="tel" id="buyer-phone" name="buyer_phone" value="{{ form.phone }}"
+                               maxlength="25" autocomplete="tel" inputmode="tel" placeholder="+992 90 123 45 67" required>
+
+                        <button type="submit" class="buy" id="buy-button" disabled>Купить билет</button>
+                    </form>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script type="application/json" id="event-data">{{ {
+        "selectedSeatId": form.seat_id,
+        "posterUrl": url_for('static', filename='images/concert.jpg') if event.category == 'Концерт' else none
+    } | tojson }}</script>
+    <script type="application/json" id="seats-data">{{ seats | tojson }}</script>
+
+    <script type="module" src="{{ url_for('static', filename='js/event.js') }}"></script>
+</body>
+</html>
