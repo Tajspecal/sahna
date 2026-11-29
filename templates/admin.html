@@ -39,8 +39,9 @@
 
             <form method="post"
                   action="{{ url_for('admin.edit_event_route', event_id=edit_event.id) if edit_event else url_for('admin.create_event_route') }}"
-                  class="event-form">
+                  class="event-form" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                {% set form_venue = edit_event.venue if edit_event else venues[0] %}
                 <div class="event-form__details">
                     <label>
                         Название
@@ -57,8 +58,10 @@
                     </label>
                     <label>
                         Место проведения
-                        <select name="venue" required>
-                            <option value="{{ fixed_venue }}" selected>{{ fixed_venue }}</option>
+                        <select name="venue" id="event-venue" required>
+                            {% for venue in venues %}
+                            <option value="{{ venue }}" {{ "selected" if form_venue == venue else "" }}>{{ venue }}</option>
+                            {% endfor %}
                         </select>
                     </label>
                     <label>
@@ -80,6 +83,16 @@
                             {% endfor %}
                         </select>
                     </label>
+                    <label class="poster-upload">
+                        Промо-фото
+                        <input name="poster_image" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+                        <span>PNG, JPEG, GIF или WebP; до 5 МБ</span>
+                        {% if edit_event and edit_event.poster_image %}
+                        <img class="poster-upload__preview"
+                             src="{{ url_for('static', filename=edit_event.poster_image) }}"
+                             alt="Текущее промо-фото">
+                        {% endif %}
+                    </label>
                 </div>
 
                 <section class="price-section" aria-labelledby="price-section-title">
@@ -92,7 +105,7 @@
                     </div>
                     <div class="price-grid">
                         <label>
-                            Задние ряды <span class="price-range">15–20</span>
+                            Задние ряды <span class="price-range" id="price-range-back">{{ venue_price_ranges[form_venue]["back"] }}</span>
                             <span class="price-input">
                                 <input name="price" type="number" min="0" step="1" required
                                        value="{{ edit_event.price if edit_event else '' }}">
@@ -100,7 +113,7 @@
                             </span>
                         </label>
                         <label>
-                            Средние ряды <span class="price-range">8–14</span>
+                            Средние ряды <span class="price-range" id="price-range-middle">{{ venue_price_ranges[form_venue]["middle"] }}</span>
                             <span class="price-input">
                                 <input name="price_middle" type="number" min="0" step="1" required
                                        value="{{ edit_event.price_middle if edit_event else '' }}">
@@ -108,7 +121,7 @@
                             </span>
                         </label>
                         <label>
-                            Передние ряды <span class="price-range">1–7</span>
+                            Передние ряды <span class="price-range" id="price-range-front">{{ venue_price_ranges[form_venue]["front"] }}</span>
                             <span class="price-input">
                                 <input name="price_front" type="number" min="0" step="1" required
                                        value="{{ edit_event.price_front if edit_event else '' }}">
@@ -141,7 +154,9 @@
                         <h3>{{ event.title }}</h3>
                         <p>{{ event.category }} · {{ event.venue }}</p>
                         <p>{{ event.event_date | ru_date }} · от {{ event.price }} сомони</p>
-                        <p>Задние: {{ event.price }} · Средние: {{ event.price_middle }} · Передние: {{ event.price_front }} сомони</p>
+                        <p>Задние ({{ venue_price_ranges[event.venue]["back"] }}): {{ event.price }} ·
+                           средние ({{ venue_price_ranges[event.venue]["middle"] }}): {{ event.price_middle }} ·
+                           передние ({{ venue_price_ranges[event.venue]["front"] }}): {{ event.price_front }} сомони</p>
                         <p>{{ event.duration_minutes | duration_label }} ·
                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
                         <p class="muted">Свободно: {{ event.free_seats }} · Занято: {{ event.booked_seats }}</p>
@@ -162,10 +177,10 @@
                                 {% for row in seat_maps[event.id] %}
                                 <div class="seat-map-row">
                                     <span class="seat-row-number">{{ loop.index }}</span>
-                                    <div class="seat-map-cells">
+                                    <div class="seat-map-cells" style="--seat-count: {{ row|length }}">
                                         {% for seat in row %}
                                         <span
-                                            class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}"
+                                            class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}{% if not seat.is_booked %} seat-cell--price-colored seat-cell--price-{{ seat.price_tier }}{% endif %}"
                                             role="img"
                                             aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}"
                                             title="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}">
@@ -176,6 +191,9 @@
                                 {% endfor %}
                             </div>
                             <div class="seat-map-legend">
+                                <span><i class="seat-cell--price-back"></i>Задние</span>
+                                <span><i class="seat-cell--price-middle"></i>Средние</span>
+                                <span><i class="seat-cell--price-front"></i>Передние</span>
                                 <span><i class="seat-cell--free"></i>Свободно</span>
                                 <span><i class="seat-cell--booked"></i>Занято</span>
                             </div>
@@ -190,5 +208,7 @@
         </section>
 
     </main>
+    <script type="application/json" id="venue-price-ranges">{{ venue_price_ranges | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
 </body>
 </html>

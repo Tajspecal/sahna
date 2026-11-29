@@ -62,7 +62,10 @@ import { createEventScene } from './event-scene.js';
 
     function topView() {
         const target = point(0, 3.2, -4);
-        const narrowScreenFactor = Math.min(Math.max(1, 1.35 / camera.aspect), 1.35);
+        const narrowScreenFactor = Math.max(
+            Math.min(Math.max(1, 1.35 / camera.aspect), 1.35),
+            EVENT.roomWidth / 26,
+        );
         const position = point(0, 10.5, 28);
         position.sub(target).multiplyScalar(narrowScreenFactor).add(target);
         return { position, target, fov: 58 };
@@ -70,7 +73,10 @@ import { createEventScene } from './event-scene.js';
 
     function overviewView() {
         // На узких экранах отодвигаем камеру, чтобы сцена помещалась целиком
-        const factor = Math.min(Math.max(1, 1.4 / camera.aspect), 2);
+        const factor = Math.max(
+            Math.min(Math.max(1, 1.4 / camera.aspect), 2),
+            EVENT.roomWidth / 26,
+        );
         return {
             position: OVERVIEW_TARGET.clone().addScaledVector(OVERVIEW_OFFSET, factor),
             target: OVERVIEW_TARGET.clone(),
@@ -355,7 +361,7 @@ import { createEventScene } from './event-scene.js';
         setHovered(seat);
         const booked = seat.data.is_booked === 1;
         const rect = ui.hall.getBoundingClientRect();
-        ui.tooltip.textContent = `Ряд ${seat.data.row_num} · Место ${seat.data.seat_num} — ${booked ? 'занято' : 'свободно'}`;
+        ui.tooltip.textContent = `Ряд ${seat.data.row_num} · Место ${seat.data.seat_num} — ${booked ? 'занято' : `${seat.data.price} сомони`}`;
         ui.tooltip.style.left = `${event.clientX - rect.left}px`;
         ui.tooltip.style.top = `${event.clientY - rect.top}px`;
         ui.tooltip.hidden = false;

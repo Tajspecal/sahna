@@ -1,3 +1,6 @@
+import base64
+from io import BytesIO
+import json
 import re
 import sqlite3
 import tempfile
@@ -5,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from app import create_app
-from config import DEFAULT_VENUE
+from config import DEFAULT_VENUE, KOHISURUSH_VENUE, VENUE_LAYOUTS
 from database import connect_db, delete_event, fetch_seats, init_db
 
 
@@ -21,6 +24,10 @@ class AdminPanelTests(unittest.TestCase):
                 "ADMIN_PASSWORD": "correct-password",
                 "DATABASE_PATH": str(self.database_path),
             }
+        )
+        self.app.static_folder = str(self.database_path.parent / "static")
+        self.app.config["POSTER_UPLOAD_FOLDER"] = str(
+            Path(self.app.static_folder) / "uploads" / "posters"
         )
         self.client = self.app.test_client()
 
@@ -56,6 +63,10 @@ class AdminPanelTests(unittest.TestCase):
         self.assertIn("Показать 2D-схему зала", dashboard_html)
         self.assertIn("Музеи и выставки", dashboard_html)
         self.assertIn("Для детей", dashboard_html)
+        self.assertIn(
+            f'<option value="{KOHISURUSH_VENUE}"',
+            dashboard_html,
+        )
         self.assertEqual(dashboard_html.count('name="venue"'), 1)
         self.assertIn(
             f'<option value="{DEFAULT_VENUE}" selected>{DEFAULT_VENUE}</option>',
@@ -63,8 +74,10 @@ class AdminPanelTests(unittest.TestCase):
         )
         self.assertIn('name="price_middle"', dashboard_html)
         self.assertIn('name="price_front"', dashboard_html)
+        self.assertIn('name="poster_image"', dashboard_html)
+        self.assertIn('enctype="multipart/form-data"', dashboard_html)
         self.assertEqual(
-            dashboard_html.count('class="seat-cell seat-cell--free"'),
+            dashboard_html.count("seat-cell--price-colored"),
             1200,
         )
         return self.csrf_token(dashboard)
@@ -104,10 +117,128 @@ class AdminPanelTests(unittest.TestCase):
     def test_public_catalog_and_event_page_still_render(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Каталог мероприятий", response.get_data(as_text=True))
+        catalog_html = response.get_data(as_text=True)
+        self.assertIn("Каталог мероприятий", catalog_html)
+        self.assertIn(DEFAULT_VENUE, catalog_html)
+        self.assertIn('id="filter-toggle"', catalog_html)
+        self.assertIn('id="filter-category"', catalog_html)
+        self.assertIn('id="filter-venue"', catalog_html)
+        self.assertIn('<option value="Концерт">Концерт</option>', catalog_html)
+        self.assertIn(
+            f'<option value="{DEFAULT_VENUE}">{DEFAULT_VENUE}</option>',
+            catalog_html,
+        )
+        self.assertIn("poster--curtain", catalog_html)
+        self.assertNotIn("images/concert.jpg", catalog_html)
 
         response = self.client.get("/event/1")
         self.assertEqual(response.status_code, 200)
+        event_html = response.get_data(as_text=True)
+        self.assertNotIn('class="legend"', event_html)
+        event_json = re.search(
+            r'<script type="application/json" id="event-data">(.*?)</script>',
+            event_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(event_json)
+        self.assertTrue(json.loads(event_json.group(1))["priceZonesColored"])
+
+    def test_promo_image_upload_is_used_and_removed_with_event(self):
+        token = self.login()
+        event_data = {
+            "csrf_token": token,
+            "title": "Событие с промо-фото",
+            "category": "Шоу",
+            "venue": DEFAULT_VENUE,
+            "event_date": "2027-03-15T19:00",
+            "price": "100",
+            "price_middle": "200",
+            "price_front": "300",
+            "duration_minutes": "90",
+            "age_limit": "6",
+            "poster_image": (
+                BytesIO(base64.b64decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lJkAAAAASUVORK5CYII="
+                )),
+                "promo.png",
+            ),
+        }
+        response = self.client.post("/admin/events", data=event_data)
+        self.assertEqual(response.status_code, 303)
+
+        db = connect_db(str(self.database_path))
+        try:
+            event = db.execute(
+                "SELECT id, poster_image FROM events WHERE title = ?",
+                ("Событие с промо-фото",),
+            ).fetchone()
+            event_id = event["id"]
+            poster_image = event["poster_image"]
+            self.assertTrue(poster_image.startswith("uploads/posters/"))
+        finally:
+            db.close()
+
+        poster_path = Path(self.app.config["POSTER_UPLOAD_FOLDER"]) / Path(poster_image).name
+        self.assertTrue(poster_path.is_file())
+        catalog_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn(f'/static/{poster_image}', catalog_html)
+        event_html = self.client.get(f"/event/{event_id}").get_data(as_text=True)
+        self.assertIn(f'/static/{poster_image}', event_html)
+
+        edit_data = dict(event_data, poster_image="")
+        response = self.client.post(
+            f"/admin/events/{event_id}/edit",
+            data=edit_data,
+        )
+        self.assertEqual(response.status_code, 303)
+        db = connect_db(str(self.database_path))
+        try:
+            saved_poster = db.execute(
+                "SELECT poster_image FROM events WHERE id = ?",
+                (event_id,),
+            ).fetchone()["poster_image"]
+            self.assertEqual(saved_poster, poster_image)
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/admin/events/{event_id}/delete",
+            data={"csrf_token": token},
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertFalse(poster_path.exists())
+
+    def test_promo_upload_rejects_non_image_files(self):
+        token = self.login()
+        response = self.client.post(
+            "/admin/events",
+            data={
+                "csrf_token": token,
+                "title": "Событие без SVG",
+                "category": "Шоу",
+                "venue": DEFAULT_VENUE,
+                "event_date": "2027-03-16T19:00",
+                "price": "100",
+                "price_middle": "200",
+                "price_front": "300",
+                "duration_minutes": "90",
+                "age_limit": "6",
+                "poster_image": (BytesIO(b"<svg></svg>"), "promo.svg"),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        dashboard_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn("Загрузите изображение PNG, JPEG, GIF или WebP", dashboard_html)
+        db = connect_db(str(self.database_path))
+        try:
+            self.assertIsNone(
+                db.execute(
+                    "SELECT id FROM events WHERE title = ?",
+                    ("Событие без SVG",),
+                ).fetchone()
+            )
+        finally:
+            db.close()
 
     def test_event_and_seat_lifecycle(self):
         token = self.login()
@@ -301,6 +432,129 @@ class AdminPanelTests(unittest.TestCase):
                 ).fetchone()[0],
                 0,
             )
+        finally:
+            db.close()
+
+    def test_new_venue_creates_22_row_split_layout_and_keeps_venue(self):
+        token = self.login()
+        event_data = {
+            "csrf_token": token,
+            "title": "Событие в Кохи Суруш",
+            "category": "Шоу",
+            "venue": KOHISURUSH_VENUE,
+            "event_date": "2027-02-15T19:00",
+            "price": "200",
+            "price_middle": "300",
+            "price_front": "400",
+            "duration_minutes": "100",
+            "age_limit": "12",
+        }
+        response = self.client.post(
+            "/admin/events",
+            data=event_data,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        db = connect_db(str(self.database_path))
+        try:
+            event = db.execute(
+                "SELECT id, venue FROM events WHERE title = ?",
+                ("Событие в Кохи Суруш",),
+            ).fetchone()
+            self.assertEqual(event["venue"], KOHISURUSH_VENUE)
+            event_id = event["id"]
+            rows = db.execute(
+                "SELECT row_num, COUNT(*) AS seat_count FROM seats "
+                "WHERE event_id = ? GROUP BY row_num ORDER BY row_num",
+                (event_id,),
+            ).fetchall()
+            expected_counts = VENUE_LAYOUTS[KOHISURUSH_VENUE]["row_seat_counts"]
+            self.assertEqual(len(rows), 22)
+            self.assertEqual(
+                tuple(row["seat_count"] for row in rows),
+                expected_counts,
+            )
+            seat_prices = fetch_seats(db, event_id)
+            for row_num, expected_price in ((1, 400), (12, 400), (13, 300), (16, 300), (17, 200), (22, 200)):
+                self.assertEqual(
+                    next(seat["price"] for seat in seat_prices if seat["row_num"] == row_num),
+                    expected_price,
+                )
+        finally:
+            db.close()
+
+        catalog_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn(KOHISURUSH_VENUE, catalog_html)
+
+        admin_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn(
+            "seat-cell--price-colored seat-cell--price-front",
+            admin_html,
+        )
+        self.assertIn("seat-cell--price-back", admin_html)
+
+        event_page = self.client.get(f"/event/{event_id}")
+        self.assertEqual(event_page.status_code, 200)
+        event_html = event_page.get_data(as_text=True)
+        event_json = re.search(
+            r'<script type="application/json" id="event-data">(.*?)</script>',
+            event_html,
+            re.DOTALL,
+        )
+        seats_json = re.search(
+            r'<script type="application/json" id="seats-data">(.*?)</script>',
+            event_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(event_json)
+        self.assertIsNotNone(seats_json)
+        self.assertEqual(json.loads(event_json.group(1))["roomWidth"], 40)
+        self.assertEqual(json.loads(event_json.group(1))["stageWidth"], 36)
+        self.assertTrue(json.loads(event_json.group(1))["priceZonesColored"])
+        rendered_seats = json.loads(seats_json.group(1))
+        front_seat = next(
+            seat for seat in rendered_seats
+            if seat["row_num"] == 1 and seat["seat_num"] == 1
+        )
+        self.assertEqual(front_seat["price"], 400)
+        self.assertEqual(front_seat["price_tier"], "front")
+        self.assertNotIn('class="legend"', event_html)
+        self.assertIn('id="ticket-price"', event_html)
+
+        db = connect_db(str(self.database_path))
+        try:
+            seat_id = db.execute(
+                "SELECT id FROM seats WHERE event_id = ? AND row_num = 1 "
+                "AND seat_num = 1",
+                (event_id,),
+            ).fetchone()["id"]
+        finally:
+            db.close()
+        response = self.client.post(
+            f"/admin/events/{event_id}/seats",
+            data={
+                "csrf_token": token,
+                "seat_id": str(seat_id),
+                "buyer_name": "Покупатель",
+                "buyer_phone": "+992 90 123 45 67",
+            },
+        )
+        self.assertEqual(response.status_code, 303)
+        change_venue = dict(event_data, venue=DEFAULT_VENUE)
+        response = self.client.post(
+            f"/admin/events/{event_id}/edit",
+            data=change_venue,
+        )
+        self.assertEqual(response.status_code, 302)
+
+        init_db(str(self.database_path))
+        db = connect_db(str(self.database_path))
+        try:
+            event = db.execute(
+                "SELECT venue FROM events WHERE title = ?",
+                ("Событие в Кохи Суруш",),
+            ).fetchone()
+            self.assertEqual(event["venue"], KOHISURUSH_VENUE)
         finally:
             db.close()
 

@@ -8,8 +8,27 @@ ROWS_PER_HALL = 20
 SEATS_PER_ROW = 20
 MAX_SQLITE_INT = 2**63 - 1
 DEFAULT_VENUE = "Касри Джавонон Худжанд"
-FRONT_ROW_END = 7
-MIDDLE_ROW_END = 14
+KOHISURUSH_VENUE = "Кохи Суруш Душанбе"
+VENUE_LAYOUTS = {
+    DEFAULT_VENUE: {
+        "row_seat_counts": (20,) * ROWS_PER_HALL,
+        "front_row_end": 7,
+        "middle_row_end": 14,
+        "room_width": 26,
+        "stage_width": 22,
+    },
+    KOHISURUSH_VENUE: {
+        "row_seat_counts": (
+            20, 22, 24, 26, 28, 30, 32, 34, 34, 34, 34,
+            34, 34, 34, 34, 34, 34, 34, 34, 34, 32, 30,
+        ),
+        "front_row_end": 12,
+        "middle_row_end": 16,
+        "room_width": 40,
+        "stage_width": 36,
+    },
+}
+VENUES = tuple(VENUE_LAYOUTS)
 MAX_DURATION_MINUTES = 1440
 
 EVENT_CATEGORIES = (

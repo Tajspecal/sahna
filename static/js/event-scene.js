@@ -26,7 +26,14 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     controls.dampingFactor = 0.08;
 
     const STAGE_TOP = 1.0;
-    const SCREEN = { width: 15.6, height: 8, y: 5.2, z: -7.3 };
+    const ROOM_WIDTH = EVENT.roomWidth || 26;
+    const STAGE_WIDTH = EVENT.stageWidth || 22;
+    const SCREEN = {
+        width: Math.min(25, STAGE_WIDTH * 0.7),
+        height: 8,
+        y: 5.2,
+        z: -7.3,
+    };
 
     /* ------------------------------------------------------------------ */
     /*  Вспомогательные функции                                            */
@@ -132,34 +139,36 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     carpetTexture.wrapT = THREE.RepeatWrapping;
     carpetTexture.repeat.set(3, 5);
     const floor = addMesh(
-        new THREE.PlaneGeometry(26, 40),
+        new THREE.PlaneGeometry(ROOM_WIDTH, 40),
         standard(0xffffff, { map: carpetTexture, roughness: 0.96 }),
         0, -0.01, 10,
     );
     floor.rotation.x = -Math.PI / 2;
-    addMesh(new THREE.PlaneGeometry(26, 14), standard(0x090708, { roughness: 1 }), 0, 6.5, -8.25);
+    addMesh(new THREE.PlaneGeometry(ROOM_WIDTH, 14), standard(0x090708, { roughness: 1 }), 0, 6.5, -8.25);
 
     const wallMaterial = standard(0x3e141a, { roughness: 0.92 });
     const trimMaterial = standard(0x72523c, { metalness: 0.55, roughness: 0.42 });
     const sconces = [];
     for (const side of [-1, 1]) {
         // Плоскость видна только изнутри, поэтому не мешает при вращении камеры
-        const wall = addMesh(new THREE.PlaneGeometry(37, 13), wallMaterial, side * 12, 6.5, 10);
+        const wallX = side * ROOM_WIDTH / 2;
+        const trimX = side * (ROOM_WIDTH / 2 - 0.18);
+        const wall = addMesh(new THREE.PlaneGeometry(37, 13), wallMaterial, wallX, 6.5, 10);
         wall.rotation.y = -side * Math.PI / 2;
-        addBox(0.16, 0.16, 36, trimMaterial, side * 11.82, 12.35, 10);
-        addBox(0.1, 0.1, 36, trimMaterial, side * 11.82, 0.55, 10);
+        addBox(0.16, 0.16, 36, trimMaterial, trimX, 12.35, 10);
+        addBox(0.1, 0.1, 36, trimMaterial, trimX, 0.55, 10);
         for (const z of [1, 8, 15, 22]) {
-            addBox(0.16, 11.7, 0.34, trimMaterial, side * 11.82, 6.5, z);
-            addBox(0.14, 8.2, 0.12, standard(0x56212a, { roughness: 0.88 }), side * 11.7, 6.55, z);
+            addBox(0.16, 11.7, 0.34, trimMaterial, trimX, 6.5, z);
+            addBox(0.14, 8.2, 0.12, standard(0x56212a, { roughness: 0.88 }), side * (ROOM_WIDTH / 2 - 0.3), 6.55, z);
         }
         for (let z = 3; z <= 25; z += 5.5) {
-            sconces.push(point(side * 11.85, 4.2 + z * 0.17, z));
+            sconces.push(point(side * (ROOM_WIDTH / 2 - 0.15), 4.2 + z * 0.17, z));
         }
     }
     addGlows(sconces, 0xd8874b, 0.65);
     for (const side of [-1, 1]) {
         for (let z = 3; z <= 25; z += 5.5) {
-            addBox(0.2, 0.42, 0.12, standard(0x9a6a43, { metalness: 0.48, roughness: 0.38 }), side * 11.72, 4.2 + z * 0.17, z);
+            addBox(0.2, 0.42, 0.12, standard(0x9a6a43, { metalness: 0.48, roughness: 0.38 }), side * (ROOM_WIDTH / 2 - 0.28), 4.2 + z * 0.17, z);
         }
     }
 
@@ -179,10 +188,10 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     /* ------------------------------------------------------------------ */
     /*  Подиум сцены                                                       */
     /* ------------------------------------------------------------------ */
-    addBox(22, STAGE_TOP, 8.2, standard(0x241a1b, { roughness: 0.72 }), 0, STAGE_TOP / 2, -4.1);
-    addBox(21.8, 0.03, 8, standard(0x795b43, { metalness: 0.18, roughness: 0.48 }), 0, STAGE_TOP + 0.015, -4.1);
-    addBox(22, 0.05, 0.07, standard(0xc49354, { metalness: 0.5, roughness: 0.38 }), 0, STAGE_TOP, 0);
-    addBox(21.5, 0.1, 0.1, standard(0xd19a55, { emissive: 0x7d3d1d, emissiveIntensity: 0.8 }), 0, 0.2, 0.04);
+    addBox(STAGE_WIDTH, STAGE_TOP, 8.2, standard(0x241a1b, { roughness: 0.72 }), 0, STAGE_TOP / 2, -4.1);
+    addBox(STAGE_WIDTH - 0.2, 0.03, 8, standard(0x795b43, { metalness: 0.18, roughness: 0.48 }), 0, STAGE_TOP + 0.015, -4.1);
+    addBox(STAGE_WIDTH, 0.05, 0.07, standard(0xc49354, { metalness: 0.5, roughness: 0.38 }), 0, STAGE_TOP, 0);
+    addBox(STAGE_WIDTH - 0.5, 0.1, 0.1, standard(0xd19a55, { emissive: 0x7d3d1d, emissiveIntensity: 0.8 }), 0, 0.2, 0.04);
 
     /* ------------------------------------------------------------------ */
     /*  Чёрный сценический занавес                                         */
@@ -266,14 +275,15 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         const frontZ = -4.6;
         const rearZ = -6.7;
         const topY = 9.75;
-        addTrussBar(point(-10.8, topY, frontZ), point(10.8, topY, frontZ), 0.12);
-        addTrussBar(point(-10.8, topY - 0.55, rearZ), point(10.8, topY - 0.55, rearZ), 0.09);
-        addTrussBar(point(-10.8, topY, frontZ), point(-10.8, topY - 0.55, rearZ), 0.07);
-        addTrussBar(point(10.8, topY, frontZ), point(10.8, topY - 0.55, rearZ), 0.07);
+        const trussHalfWidth = STAGE_WIDTH * 0.48;
+        addTrussBar(point(-trussHalfWidth, topY, frontZ), point(trussHalfWidth, topY, frontZ), 0.12);
+        addTrussBar(point(-trussHalfWidth, topY - 0.55, rearZ), point(trussHalfWidth, topY - 0.55, rearZ), 0.09);
+        addTrussBar(point(-trussHalfWidth, topY, frontZ), point(-trussHalfWidth, topY - 0.55, rearZ), 0.07);
+        addTrussBar(point(trussHalfWidth, topY, frontZ), point(trussHalfWidth, topY - 0.55, rearZ), 0.07);
 
         for (const side of [-1, 1]) {
-            const innerX = side * 8.5;
-            const outerX = side * 10.8;
+            const innerX = side * STAGE_WIDTH * 0.38;
+            const outerX = side * trussHalfWidth;
             addTrussBar(point(innerX, STAGE_TOP, frontZ), point(innerX, topY, frontZ), 0.09);
             addTrussBar(point(outerX, STAGE_TOP, frontZ), point(outerX, topY, frontZ), 0.09);
             for (let y = 1.6; y < topY - 1; y += 1.6) {
@@ -285,7 +295,8 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
 
         const fixtureColors = [0x42d8ee, 0x5586ff, 0xffe6c1, 0x42d8ee, 0x5586ff, 0xffe6c1, 0x42d8ee];
         fixtureColors.forEach((color, index) => {
-            const x = -8.4 + index * 2.8;
+            const fixtureSpan = STAGE_WIDTH * 0.76;
+            const x = -fixtureSpan / 2 + (fixtureSpan / (fixtureColors.length - 1)) * index;
             addBox(0.56, 0.28, 0.48, darkMetal, x, 9.72, frontZ, stageRig);
             addMesh(
                 new THREE.SphereGeometry(0.14, 12, 8),
@@ -326,7 +337,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
             ctx.stroke();
         });
         for (const side of [-1, 1]) {
-            const screenX = side * 9.45;
+            const screenX = side * STAGE_WIDTH * 0.43;
             addBox(2.55, 2.9, 0.18, darkMetal, screenX, 5.2, -4.25, stageRig);
             const sideScreen = addMesh(
                 new THREE.PlaneGeometry(2.32, 2.67),
@@ -344,7 +355,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         }
 
         for (const side of [-1, 1]) {
-            const x = side * 10.1;
+            const x = side * STAGE_WIDTH * 0.45;
             addBox(1.05, 2.8, 0.9, darkMetal, x, 2.45, -1.45, stageRig);
             for (const y of [1.65, 2.45, 3.25]) {
                 addMesh(
@@ -363,10 +374,11 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     /*  Портал сцены                                                       */
     /* ------------------------------------------------------------------ */
     const portalMaterial = standard(0x3a1115, { roughness: 0.95 });
+    const portalHalfWidth = STAGE_WIDTH / 2 - 1.1;
     for (const side of [-1, 1]) {
-        addBox(2.2, 11.5, 0.6, portalMaterial, side * 10.9, 5.75, -7.5);
+        addBox(2.2, 11.5, 0.6, portalMaterial, side * portalHalfWidth, 5.75, -7.5);
     }
-    addBox(24, 1.2, 0.6, portalMaterial, 0, 10.9, -7.5);
+    addBox(STAGE_WIDTH, 1.2, 0.6, portalMaterial, 0, 10.9, -7.5);
 
     /* ------------------------------------------------------------------ */
     /*  Зрительный зал: ряды на ступенях и центральный проход              */
@@ -465,6 +477,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     /*  Кресла (InstancedMesh: сотни кресел без потери скорости)           */
     /* ------------------------------------------------------------------ */
     const COLORS = { free: 0x91232b, hover: 0xd3544f, selected: 0xd6a45e, booked: 0x51474a };
+    const PRICE_COLORS = { back: 0x43bd78, middle: 0x11a6d3, front: 0xd914ed };
 
     function roundedBackGeometry() {
         const w = 0.66;
@@ -542,7 +555,13 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         if (seat.data.is_booked === 1) state = 'booked';
         else if (seat.selected) state = 'selected';
         else if (seat.hovered) state = 'hover';
-        seat.color = COLORS[state];
+        const priceColor = EVENT.priceZonesColored && state === 'free'
+            ? PRICE_COLORS[seat.data.price_tier]
+            : null;
+        if (EVENT.priceZonesColored && state === 'free' && priceColor === undefined) {
+            throw new Error(`Unknown price tier: ${seat.data.price_tier}`);
+        }
+        seat.color = priceColor ?? COLORS[state];
         paint.setHex(seat.color);
         for (const { mesh } of [cushions, backs]) {
             mesh.setColorAt(seat.index, paint);

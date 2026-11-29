@@ -22,11 +22,6 @@
     <main>
         <div class="layout">
             <section class="hall" id="hall" aria-label="3D-схема зала">
-                <div class="legend">
-                    <span><i style="background: var(--free)"></i>Свободно</span>
-                    <span><i style="background: var(--accent)"></i>Выбрано</span>
-                    <span><i style="background: var(--busy)"></i>Занято</span>
-                </div>
                 <div class="hint">Мышь — осмотр · ПКМ/два пальца — полёт · W A S D + Q E — движение · колесо — масштаб</div>
                 <div class="tooltip" id="tooltip" hidden></div>
                 <div class="toast" id="toast" role="status" hidden></div>
@@ -90,7 +85,12 @@
     <script type="application/json" id="event-data">{{ {
         "selectedSeatId": form.seat_id,
         "basePrice": event.price,
-        "posterUrl": url_for('static', filename='images/concert.jpg') if event.category == 'Концерт' else none
+        "venue": event.venue,
+        "priceZonesColored": color_seats_by_price,
+        "roomWidth": room_width,
+        "stageWidth": stage_width,
+        "posterUrl": url_for('static', filename=event.poster_image) if event.poster_image
+            else (url_for('static', filename='images/concert.jpg') if event.category == 'Концерт' else none)
     } | tojson }}</script>
     <script type="application/json" id="seats-data">{{ seats | tojson }}</script>
 

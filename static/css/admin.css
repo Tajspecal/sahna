@@ -84,6 +84,10 @@ input, select {
     background: #10090a;
     color: var(--text);
 }
+.poster-upload { align-content: start; }
+.poster-upload input { min-height: auto; padding: 7px; }
+.poster-upload > span { color: var(--muted); font-size: 11px; font-weight: 500; }
+.poster-upload__preview { width: min(100%, 220px); max-height: 120px; border-radius: 8px; object-fit: cover; }
 .price-section {
     padding: 18px;
     border: 1px solid var(--line);
@@ -139,8 +143,7 @@ input, select {
 .event-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .event-actions form { margin: 0; }
 .hall-preview {
-    flex: 1 0 100%;
-    width: 100%;
+    flex: 1 1 100%;
     min-width: 0;
     border-top: 1px solid var(--line);
     padding-top: 12px;
@@ -171,10 +174,14 @@ input, select {
 .seat-map { display: grid; gap: 4px; }
 .seat-map-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
 .seat-row-number { color: var(--muted); font-size: 10px; text-align: right; }
-.seat-map-cells { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: clamp(2px, .5vw, 5px); }
+.seat-map-cells { display: grid; grid-template-columns: repeat(var(--seat-count, 20), minmax(0, 1fr)); gap: clamp(2px, .5vw, 5px); }
 .seat-cell { display: block; width: 100%; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
 .seat-cell--free { background: #318b62; }
 .seat-cell--booked { background: #b94d55; }
+.seat-cell--price-back { background: #43bd78; }
+.seat-cell--price-middle { background: #11a6d3; }
+.seat-cell--price-front { background: #d914ed; }
+.seat-cell.seat-cell--booked { background: #b94d55; }
 .seat-map-legend { display: flex; justify-content: center; gap: 20px; margin-top: 14px; color: var(--muted); font-size: 11px; }
 .seat-map-legend span { display: flex; align-items: center; gap: 7px; }
 .seat-map-legend i { width: 12px; height: 12px; border-radius: 50%; }
@@ -191,6 +198,7 @@ input, select {
     .price-section { padding: 14px; }
     .price-section__heading { align-items: flex-start; flex-direction: column; gap: 6px; }
     .price-section__heading > p { text-align: left; }
+    .hall-preview { flex: 0 1 auto; width: 100%; }
     .event-row { align-items: stretch; flex-direction: column; }
     .event-actions { width: 100%; }
     .event-actions .button, .event-actions form, .event-actions button { flex: 1; }

@@ -9,11 +9,9 @@ from config import (
     CODE_ALPHABET,
     DB_PATH,
     DEFAULT_VENUE,
-    FRONT_ROW_END,
+    VENUE_LAYOUTS,
+    VENUES,
     MAX_SQLITE_INT,
-    MIDDLE_ROW_END,
-    ROWS_PER_HALL,
-    SEATS_PER_ROW,
 )
 
 
@@ -28,7 +26,8 @@ CREATE TABLE IF NOT EXISTS events (
     price_middle INTEGER NOT NULL CHECK (price_middle >= 0),
     price_front INTEGER NOT NULL CHECK (price_front >= 0),
     duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
-    age_limit   INTEGER CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))
+    age_limit   INTEGER CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18)),
+    poster_image TEXT
 );
 
 CREATE TABLE IF NOT EXISTS seats (
@@ -59,6 +58,10 @@ CREATE TABLE IF NOT EXISTS app_state (
 
 class SeatUnavailable(Exception):
     """Место уже занято или не относится к выбранному мероприятию."""
+
+
+class VenueChangeBlocked(Exception):
+    """Место проведения нельзя менять после начала бронирования."""
 
 
 def connect_db(db_path=DB_PATH):
@@ -114,16 +117,21 @@ def seed_demo_data(db):
 
 
 def ensure_halls(db):
-    event_ids = [row["id"] for row in db.execute("SELECT id FROM events")]
+    for event in db.execute("SELECT id, venue FROM events").fetchall():
+        insert_event_seats(db, event["id"], event["venue"], ignore_existing=True)
+
+
+def insert_event_seats(db, event_id, venue, ignore_existing=False):
+    row_counts = VENUE_LAYOUTS[venue]["row_seat_counts"]
+    insert = "INSERT OR IGNORE" if ignore_existing else "INSERT"
     db.executemany(
-        "INSERT OR IGNORE INTO seats (event_id, row_num, seat_num, is_booked) "
+        f"{insert} INTO seats (event_id, row_num, seat_num, is_booked) "
         "VALUES (?, ?, ?, 0)",
-        [
-            (event_id, row, seat)
-            for event_id in event_ids
-            for row in range(1, ROWS_PER_HALL + 1)
-            for seat in range(1, SEATS_PER_ROW + 1)
-        ],
+        (
+            (event_id, row_num, seat_num)
+            for row_num, seat_count in enumerate(row_counts, start=1)
+            for seat_num in range(1, seat_count + 1)
+        ),
     )
 
 
@@ -141,6 +149,8 @@ def migrate_events_schema(db):
             "ALTER TABLE events ADD COLUMN age_limit INTEGER "
             "CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))"
         )
+    if "poster_image" not in columns:
+        db.execute("ALTER TABLE events ADD COLUMN poster_image TEXT")
     if "price_middle" not in columns:
         db.execute(
             "ALTER TABLE events ADD COLUMN price_middle INTEGER "
@@ -190,7 +200,8 @@ def migrate_events_schema(db):
                     duration_minutes INTEGER
                         CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440),
                     age_limit INTEGER
-                        CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18))
+                        CHECK (age_limit IS NULL OR age_limit IN (0, 6, 12, 16, 18)),
+                    poster_image TEXT
                 )
                 """
             )
@@ -198,10 +209,11 @@ def migrate_events_schema(db):
                 """
                 INSERT INTO events_new
                     (id, title, category, venue, event_date, price,
-                     price_middle, price_front, duration_minutes, age_limit)
+                     price_middle, price_front, duration_minutes, age_limit,
+                     poster_image)
                 SELECT id, title, category, venue, event_date, price,
                        price_middle, price_front,
-                       duration_minutes, age_limit
+                       duration_minutes, age_limit, poster_image
                 FROM events
                 """
             )
@@ -244,7 +256,10 @@ def init_db(db_path=DB_PATH):
                     "INSERT INTO app_state (key, value) VALUES "
                     "('demo_data_initialized', '1')"
                 )
-            db.execute("UPDATE events SET venue = ?", (DEFAULT_VENUE,))
+            db.execute(
+                "UPDATE events SET venue = ? WHERE venue NOT IN (?, ?)",
+                (DEFAULT_VENUE, *VENUES),
+            )
             ensure_halls(db)
 
 
@@ -252,33 +267,29 @@ def create_event(
     db,
     title,
     category,
+    venue,
     event_date,
     price,
     price_middle,
     price_front,
     duration_minutes,
     age_limit,
+    poster_image=None,
 ):
     with transaction(db):
         cursor = db.execute(
             "INSERT INTO events "
             "(title, category, venue, event_date, price, price_middle, price_front, "
-            "duration_minutes, age_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "duration_minutes, age_limit, poster_image) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                title, category, DEFAULT_VENUE, event_date, price,
+                title, category, venue, event_date, price,
                 price_middle, price_front, duration_minutes, age_limit,
+                poster_image,
             ),
         )
         event_id = cursor.lastrowid
-        db.executemany(
-            "INSERT INTO seats (event_id, row_num, seat_num, is_booked) "
-            "VALUES (?, ?, ?, 0)",
-            (
-                (event_id, row_num, seat_num)
-                for row_num in range(1, ROWS_PER_HALL + 1)
-                for seat_num in range(1, SEATS_PER_ROW + 1)
-            ),
-        )
+        insert_event_seats(db, event_id, venue)
     return event_id
 
 
@@ -287,22 +298,40 @@ def update_event(
     event_id,
     title,
     category,
+    venue,
     event_date,
     price,
     price_middle,
     price_front,
     duration_minutes,
     age_limit,
+    poster_image=None,
 ):
     with transaction(db):
+        existing = db.execute(
+            "SELECT venue FROM events WHERE id = ?", (event_id,)
+        ).fetchone()
+        if existing is None:
+            return False
+        if venue != existing["venue"]:
+            booking_count = db.execute(
+                "SELECT COUNT(*) FROM bookings WHERE event_id = ?", (event_id,)
+            ).fetchone()[0]
+            if booking_count:
+                raise VenueChangeBlocked
+            db.execute("DELETE FROM seats WHERE event_id = ?", (event_id,))
+            insert_event_seats(db, event_id, venue)
+
         cursor = db.execute(
             "UPDATE events SET title = ?, category = ?, venue = ?, "
             "event_date = ?, price = ?, price_middle = ?, price_front = ?, "
-            "duration_minutes = ?, age_limit = ? "
+            "duration_minutes = ?, age_limit = ?, "
+            "poster_image = COALESCE(?, poster_image) "
             "WHERE id = ?",
             (
-                title, category, DEFAULT_VENUE, event_date, price,
-                price_middle, price_front, duration_minutes, age_limit, event_id,
+                title, category, venue, event_date, price,
+                price_middle, price_front, duration_minutes, age_limit,
+                poster_image, event_id,
             ),
         )
     return cursor.rowcount == 1
@@ -355,7 +384,7 @@ def fetch_seats(db, event_id):
     rows = db.execute(
         """
         SELECT s.id, s.row_num, s.seat_num, s.is_booked,
-               e.price AS back_price, e.price_middle, e.price_front
+               e.venue, e.price AS back_price, e.price_middle, e.price_front
         FROM seats AS s
         JOIN events AS e ON e.id = s.event_id
         WHERE s.event_id = ?
@@ -371,15 +400,27 @@ def fetch_seats(db, event_id):
             seat.pop("price_middle"),
             seat.pop("price_front"),
             seat["row_num"],
+            seat["venue"],
         )
+        seat["price_tier"] = seat_price_tier_for_row(seat["venue"], seat["row_num"])
         seats.append(seat)
     return seats
 
 
-def seat_price_for_row(back_price, middle_price, front_price, row_num):
-    if row_num <= FRONT_ROW_END:
+def seat_price_tier_for_row(venue, row_num):
+    layout = VENUE_LAYOUTS[venue]
+    if row_num <= layout["front_row_end"]:
+        return "front"
+    if row_num <= layout["middle_row_end"]:
+        return "middle"
+    return "back"
+
+
+def seat_price_for_row(back_price, middle_price, front_price, row_num, venue):
+    tier = seat_price_tier_for_row(venue, row_num)
+    if tier == "front":
         return front_price
-    if row_num <= MIDDLE_ROW_END:
+    if tier == "middle":
         return middle_price
     return back_price
 
@@ -406,7 +447,8 @@ def book_seat(db, event_id, seat_id, name, phone):
 
         seat = db.execute(
             """
-            SELECT s.row_num, e.price AS back_price, e.price_middle, e.price_front
+            SELECT s.row_num, e.venue, e.price AS back_price,
+                   e.price_middle, e.price_front
             FROM seats AS s
             JOIN events AS e ON e.id = s.event_id
             WHERE s.id = ? AND s.event_id = ?
@@ -418,6 +460,7 @@ def book_seat(db, event_id, seat_id, name, phone):
             seat["price_middle"],
             seat["price_front"],
             seat["row_num"],
+            seat["venue"],
         )
         code = generate_ticket_code(db)
         db.execute(

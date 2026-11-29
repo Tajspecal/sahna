@@ -2,6 +2,7 @@ import re
 
 from flask import Blueprint, abort, make_response, redirect, render_template, request, url_for
 
+from config import VENUE_LAYOUTS
 from database import (
     SeatUnavailable,
     book_seat,
@@ -69,6 +70,9 @@ def event_page(event_id):
         seats=fetch_seats(db, event_id),
         form=form,
         error=error,
+        color_seats_by_price=True,
+        room_width=VENUE_LAYOUTS[event["venue"]]["room_width"],
+        stage_width=VENUE_LAYOUTS[event["venue"]]["stage_width"],
     )
     response = make_response(page, status)
     response.headers["Cache-Control"] = "no-store"

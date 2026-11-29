@@ -33,7 +33,14 @@ public internet.
 The admin can add, edit, and delete catalog events. Deleting an event also
 deletes its bookings and invalidates their ticket codes.
 
-The venue is fixed to `Касри Джавонон Худжанд`. Set separate prices in somoni
-for rear rows 15–20, middle rows 8–14, and front rows 1–7. The admin form
-requires prices to increase from rear to front. Duration is entered in
-minutes, and age limits are selected from 0+, 6+, 12+, 16+, and 18+.
+Choose `Касри Джавонон Худжанд` or `Кохи Суруш Душанбе` in the event form.
+Set separate prices in somoni for rear, middle, and front rows; prices must
+increase from rear to front. The first venue has 20 rows with ranges 15–20,
+8–14, and 1–7. The second has an approximate 22-row layout with a center
+aisle, a 40 m-wide room, a 36 m-wide stage, and ranges 17–22, 13–16, and
+1–12. Duration is entered in minutes, and age limits are selected from 0+,
+6+, 12+, 16+, and 18+.
+
+An optional promo image can be uploaded for each event (PNG, JPEG, GIF, or
+WebP, up to 5 MB). It is used on the catalog card and the event screen; leaving
+the upload empty while editing keeps the current image.

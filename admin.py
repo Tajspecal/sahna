@@ -1,4 +1,5 @@
 import hmac
+import os
 import re
 import secrets
 from datetime import datetime
@@ -18,14 +19,15 @@ from flask import (
 
 from config import (
     AGE_LIMITS,
-    DEFAULT_VENUE,
     EVENT_CATEGORIES,
     MAX_DURATION_MINUTES,
     MAX_SQLITE_INT,
-    ROWS_PER_HALL,
+    VENUE_LAYOUTS,
+    VENUES,
 )
 from database import (
     SeatUnavailable,
+    VenueChangeBlocked,
     book_seat,
     create_event,
     delete_event as remove_event,
@@ -33,6 +35,7 @@ from database import (
     get_db,
     release_seat,
     seat_price_for_row,
+    seat_price_tier_for_row,
     update_booking_owner,
     update_event,
 )
@@ -40,6 +43,8 @@ from validation import normalize_name, normalize_phone
 
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
+MAX_POSTER_BYTES = 5 * 1024 * 1024
+POSTER_DIRECTORY = "uploads/posters/"
 
 
 @admin.after_request
@@ -122,7 +127,7 @@ def _event_values():
         raise ValueError("Название должно содержать от 1 до 120 символов.")
     if category not in EVENT_CATEGORIES:
         raise ValueError("Выберите допустимую категорию.")
-    if venue != DEFAULT_VENUE:
+    if venue not in VENUES:
         raise ValueError("Выберите доступное место проведения.")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", event_date):
         raise ValueError("Укажите дату и время мероприятия.")
@@ -158,6 +163,7 @@ def _event_values():
     return (
         title,
         category,
+        venue,
         normalized_date.strftime("%Y-%m-%d %H:%M"),
         back_price,
         middle_price,
@@ -172,6 +178,60 @@ def _dashboard_url(edit_id=None):
     if edit_id is not None:
         values["edit_id"] = edit_id
     return url_for("admin.dashboard", **values)
+
+
+def _image_extension(contents):
+    if contents.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if contents.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if contents.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if len(contents) >= 12 and contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _save_poster_image():
+    upload = request.files.get("poster_image")
+    if upload is None or not upload.filename:
+        return None
+
+    contents = upload.stream.read(MAX_POSTER_BYTES + 1)
+    if len(contents) > MAX_POSTER_BYTES:
+        raise ValueError("Размер промо-фото не должен превышать 5 МБ.")
+    extension = _image_extension(contents)
+    if extension is None:
+        raise ValueError("Загрузите изображение PNG, JPEG, GIF или WebP.")
+
+    filename = f"{secrets.token_hex(16)}{extension}"
+    relative_path = f"{POSTER_DIRECTORY}{filename}"
+    upload_directory = current_app.config["POSTER_UPLOAD_FOLDER"]
+    os.makedirs(upload_directory, exist_ok=True)
+    file_path = os.path.join(upload_directory, filename)
+    created = False
+    try:
+        with open(file_path, "xb") as image_file:
+            created = True
+            image_file.write(contents)
+    except OSError:
+        if created and os.path.exists(file_path):
+            os.remove(file_path)
+        raise
+    return relative_path
+
+
+def _remove_poster_image(relative_path):
+    if not relative_path or not relative_path.startswith(POSTER_DIRECTORY):
+        return
+    filename = relative_path[len(POSTER_DIRECTORY):]
+    if filename in ("", ".", "..") or os.path.basename(filename) != filename:
+        return
+    file_path = os.path.join(current_app.config["POSTER_UPLOAD_FOLDER"], filename)
+    try:
+        os.remove(file_path)
+    except FileNotFoundError:
+        pass
 
 
 @admin.route("/login", methods=["GET", "POST"])
@@ -229,14 +289,14 @@ def dashboard():
     ).fetchall()
 
     seat_maps = {
-        event["id"]: [[] for _ in range(ROWS_PER_HALL)]
+        event["id"]: [[] for _ in VENUE_LAYOUTS[event["venue"]]["row_seat_counts"]]
         for event in events
     }
     seats = db.execute(
         """
         SELECT s.event_id, s.row_num, s.seat_num, s.is_booked,
-               b.buyer_name, b.price AS paid_price, e.price AS back_price,
-               e.price_middle, e.price_front
+               b.buyer_name, b.price AS paid_price, e.venue,
+               e.price AS back_price, e.price_middle, e.price_front
         FROM seats AS s
         LEFT JOIN bookings AS b ON b.seat_id = s.id
         JOIN events AS e ON e.id = s.event_id
@@ -248,6 +308,7 @@ def dashboard():
         back_price = seat_data.pop("back_price")
         middle_price = seat_data.pop("price_middle")
         front_price = seat_data.pop("price_front")
+        venue = seat_data.pop("venue")
         paid_price = seat_data.pop("paid_price")
         seat_data["price"] = (
             paid_price
@@ -257,7 +318,12 @@ def dashboard():
                 middle_price,
                 front_price,
                 seat_data["row_num"],
+                venue,
             )
+        )
+        seat_data["price_tier"] = seat_price_tier_for_row(
+            venue,
+            seat_data["row_num"],
         )
         seat_maps[seat["event_id"]][seat["row_num"] - 1].append(seat_data)
 
@@ -278,7 +344,15 @@ def dashboard():
         seat_maps=seat_maps,
         categories=EVENT_CATEGORIES,
         age_limits=AGE_LIMITS,
-        fixed_venue=DEFAULT_VENUE,
+        venues=VENUES,
+        venue_price_ranges={
+            venue: {
+                "back": f"{layout['middle_row_end'] + 1}–{len(layout['row_seat_counts'])}",
+                "middle": f"{layout['front_row_end'] + 1}–{layout['middle_row_end']}",
+                "front": f"1–{layout['front_row_end']}",
+            }
+            for venue, layout in VENUE_LAYOUTS.items()
+        },
     )
 
 
@@ -288,11 +362,17 @@ def create_event_route():
     _check_csrf()
     try:
         values = _event_values()
+        poster_image = _save_poster_image()
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(_dashboard_url())
 
-    create_event(get_db(), *values)
+    event_id = None
+    try:
+        event_id = create_event(get_db(), *values, poster_image=poster_image)
+    finally:
+        if event_id is None:
+            _remove_poster_image(poster_image)
     flash("Мероприятие добавлено; для него созданы места.", "success")
     return redirect(_dashboard_url(), code=303)
 
@@ -305,12 +385,30 @@ def edit_event_route(event_id):
     event = fetch_event(db, event_id)
     try:
         values = _event_values()
+        poster_image = _save_poster_image()
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(_dashboard_url(edit_id=event["id"]))
 
-    if not update_event(db, event_id, *values):
+    updated = False
+    try:
+        try:
+            updated = update_event(
+                db,
+                event_id,
+                *values,
+                poster_image=poster_image,
+            )
+        finally:
+            if not updated:
+                _remove_poster_image(poster_image)
+    except VenueChangeBlocked:
+        flash("Нельзя менять место проведения, пока у события есть брони.", "error")
+        return redirect(_dashboard_url(edit_id=event_id))
+    if not updated:
         abort(404)
+    if poster_image:
+        _remove_poster_image(event["poster_image"])
     flash("Данные мероприятия обновлены.", "success")
     return redirect(_dashboard_url(), code=303)
 
@@ -319,9 +417,10 @@ def edit_event_route(event_id):
 @admin_required
 def delete_event_route(event_id):
     _check_csrf()
-    fetch_event(get_db(), event_id)
+    event = fetch_event(get_db(), event_id)
     if not remove_event(get_db(), event_id):
         abort(404)
+    _remove_poster_image(event["poster_image"])
     flash("Мероприятие и все связанные брони удалены.", "success")
     return redirect(_dashboard_url(), code=303)
 

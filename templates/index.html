@@ -10,7 +10,7 @@
     <style>
         :root {
             --bg: #10090a;
-            --card: #211516;
+            --card: #fff;
             --accent: #d6a45e;
             --text: #f1f5f9;
             --muted: #c5b5ad;
@@ -25,11 +25,11 @@
             z-index: 2;
             top: 0;
             bottom: 0;
-            width: clamp(24px, 7vw, 96px);
+            width: clamp(16px, 3vw, 40px);
             content: "";
             pointer-events: none;
-            background: repeating-linear-gradient(90deg, #230b10 0 10px, #45131b 14px, #2c0c13 22px);
-            box-shadow: inset 0 0 28px #080506;
+            background: repeating-linear-gradient(90deg, #230b10 0 5px, #45131b 8px, #2c0c13 12px);
+            box-shadow: inset 0 0 18px #080506;
         }
         body::before { left: 0; }
         body::after { right: 0; }
@@ -39,7 +39,7 @@
         .hero {
             position: relative;
             isolation: isolate;
-            min-height: clamp(130px, 28vh, 200px);
+            min-height: clamp(110px, 18vh, 145px);
             display: grid;
             place-items: center;
             overflow: hidden;
@@ -72,51 +72,134 @@
             letter-spacing: .13em;
             text-transform: uppercase;
         }
-        main { width: min(1160px, calc(100% - clamp(48px, 14vw, 192px))); margin: 0 auto; }
-        .toolbar { display: flex; align-items: center; gap: 14px; margin: 34px 0 24px; }
-        h1 { font: 700 36px/1.1 var(--serif); }
+        .featured { position: relative; width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 20px auto 24px; }
+        .featured-track { display: flex; gap: 16px; overflow: hidden; scroll-behavior: smooth; scroll-snap-type: x mandatory; }
+        .feature-slide { position: relative; isolation: isolate; display: flex; flex: 0 0 calc((100% - 32px) / 3); min-width: 0; height: clamp(250px, 30vw, 380px); align-items: flex-end; overflow: hidden; border-radius: 22px; background: repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px); color: #fff; scroll-snap-align: start; }
+        .feature-slide-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .feature-slide::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .06) 20%, rgba(0, 0, 0, .82)); content: ""; }
+        .feature-copy { width: 100%; padding: 22px; }
+        .feature-copy h2 { margin-bottom: 14px; font-size: clamp(18px, 2vw, 26px); line-height: 1.18; text-shadow: 0 2px 12px #000; }
+        .feature-link { display: inline-block; padding: 10px 18px; border-radius: 12px; background: #43b975; color: #fff; font-size: 14px; font-weight: 800; }
+        .feature-arrow { position: absolute; z-index: 2; top: 50%; display: grid; width: 42px; height: 42px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: #fff; color: #15191d; font-size: 24px; cursor: pointer; box-shadow: 0 3px 14px rgba(0, 0, 0, .2); }
+        .feature-arrow--prev { left: 12px; }
+        .feature-arrow--next { right: 12px; }
+        .feature-arrow[hidden] { display: none; }
+        .date-calendar { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 28px; padding: 18px 22px; overflow: hidden; border-radius: 22px; background: #fff; color: #15191d; }
+        .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+        .calendar-month { color: #66717e; font-size: 13px; font-weight: 700; text-transform: capitalize; }
+        .calendar-actions { display: flex; align-items: center; gap: 8px; }
+        .calendar-nav, .calendar-picker-label { position: relative; display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 50%; background: #f0f3f5; color: #39434e; font-size: 19px; cursor: pointer; }
+        .calendar-picker-label svg { width: 19px; height: 19px; fill: none; stroke: #42b974; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+        .calendar-picker-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .calendar-days { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #c9d0d5 transparent; }
+        .calendar-day { position: relative; display: flex; flex: 0 0 58px; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 12px; background: transparent; color: #252d35; cursor: pointer; }
+        .calendar-day__number { font-size: 17px; font-weight: 700; }
+        .calendar-day__weekday { color: #96a0aa; font-size: 11px; text-transform: uppercase; }
+        .calendar-day.is-today .calendar-day__number, .calendar-day.is-today .calendar-day__weekday { color: #39a969; }
+        .calendar-day[aria-pressed="true"] { background: #eaf7ef; }
+        .calendar-day.has-events::after { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: #43b975; content: ""; }
+        .calendar-all { flex: 0 0 auto; align-self: stretch; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 12px; background: #f0f3f5; color: #39434e; font: 700 12px var(--sans); cursor: pointer; }
+        .calendar-all[aria-pressed="true"] { background: #eaf7ef; color: #23804c; }
+        main { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto; }
+        .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 0 20px; }
+        h1 { font: 700 clamp(29px, 3vw, 36px)/1.1 var(--serif); }
         .toolbar::before { width: 5px; height: 36px; border-radius: 999px; background: var(--accent); content: ""; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 24px; padding-bottom: 58px; }
+        .toolbar h1 { margin-right: auto; }
+        .filter-toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(23, 25, 28, .16); border-radius: 12px; background: #fff; color: #17191c; font: 700 14px var(--sans); cursor: pointer; transition: background .2s, border-color .2s; }
+        .filter-toggle:hover, .filter-toggle[aria-expanded="true"] { border-color: #1b925c; background: #f1faf5; }
+        .filter-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+        .filter-count { display: grid; min-width: 23px; height: 23px; place-items: center; padding: 0 5px; border-radius: 999px; background: #e8f4ec; color: #167747; font-size: 11px; }
+        .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: -3px 0 22px; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgba(20, 25, 30, .06); }
+        .filters[hidden] { display: none; }
+        .filter-field { display: grid; flex: 1 1 220px; gap: 6px; color: #505761; font-size: 12px; font-weight: 700; }
+        .filter-field select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid rgba(23, 25, 28, .16); border-radius: 10px; background: #fff; color: #17191c; font: 500 14px var(--sans); }
+        .filter-field option { background: #fff; color: #17191c; }
+        .filter-field select:focus-visible, .filter-toggle:focus-visible, .filter-reset:focus-visible { outline: 3px solid rgba(27, 146, 92, .35); outline-offset: 2px; }
+        .filter-reset { min-height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: #edf0f2; color: #343a40; font: 700 13px var(--sans); cursor: pointer; }
+        .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 42px; }
         .card {
             display: flex;
             min-width: 0;
             flex-direction: column;
             overflow: hidden;
-            border: 1px solid var(--line);
-            border-radius: 16px;
+            border: 1px solid rgba(23, 25, 28, .08);
+            border-radius: 24px;
             background: var(--card);
-            transition: transform .2s, border-color .2s, box-shadow .2s;
+            box-shadow: 0 7px 22px rgba(21, 26, 32, .07);
+            transition: transform .2s, box-shadow .2s;
         }
-        .card:hover { transform: translateY(-4px); border-color: rgba(214, 164, 94, .55); box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
-        .poster { position: relative; isolation: isolate; height: 172px; display: flex; align-items: flex-end; justify-content: space-between; padding: 16px 20px; }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(21, 26, 32, .14); }
+        .event-card[hidden] { display: none; }
+        .poster { position: relative; isolation: isolate; aspect-ratio: .8; max-height: 360px; min-height: 0; overflow: hidden; border-radius: 24px; background: #260a10; }
         .poster-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .poster--concert { background: linear-gradient(180deg, #18213f, #090b12); }
-        .poster--concert::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(6, 8, 15, .12), rgba(6, 8, 15, .72)); content: ""; }
-        .poster--theatre { background: repeating-linear-gradient(90deg, #2a0a11 0 18px, #54151e 28px, #2a0a11 44px); }
-        .badge { position: absolute; top: 14px; right: 14px; padding: 5px 12px; border: 1px solid rgba(214, 164, 94, .5); border-radius: 999px; background: rgba(16, 9, 10, .84); color: var(--accent); font-size: 11px; font-weight: 700; }
-        .date-block, .time { color: #fff; line-height: 1.2; text-shadow: 0 2px 12px #000; }
-        .date-block strong { display: block; font: 700 54px/1 var(--serif); }
-        .date-block span, .time { font-size: 13px; font-weight: 700; }
-        .time { text-align: right; }
-        .card-body { display: flex; flex: 1; flex-direction: column; padding: 20px; }
-        .card h2 { margin-bottom: 10px; font: 700 27px/1.15 var(--serif); }
-        .meta { color: var(--muted); font-size: 13px; }
-        .meta + .meta { margin-top: 4px; }
-        .card-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 20px; }
-        .price { font-size: 23px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
-        .price small { color: var(--muted); font-size: 12px; font-weight: 600; }
-        .free { display: block; margin-top: 4px; color: #73d9a5; font-size: 11px; font-weight: 600; }
-        .free--none { color: var(--muted); }
-        .button { display: inline-block; padding: 10px 15px; border-radius: 10px; background: var(--accent); color: #1c1204; font-size: 13px; font-weight: 800; white-space: nowrap; }
+        .poster--curtain {
+            background:
+                radial-gradient(ellipse at 50% 78%, rgba(209, 157, 83, .3), transparent 40%),
+                linear-gradient(90deg, rgba(16, 3, 7, .82), transparent 18%, rgba(16, 3, 7, .18) 49%, transparent 82%, rgba(16, 3, 7, .82)),
+                repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px);
+        }
+        .poster::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(8, 5, 6, .08), transparent 58%, rgba(8, 5, 6, .5)); content: ""; }
+        .age-badge { position: absolute; z-index: 1; bottom: 14px; left: 14px; min-width: 46px; padding: 7px 9px; border: 1px solid rgba(255, 255, 255, .72); border-radius: 12px; background: rgba(0, 0, 0, .24); color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
+        .card-body { display: flex; flex: 1; flex-direction: column; padding: 16px 18px 18px; }
+        .card h2 { margin-bottom: 8px; color: #101214; font: 700 clamp(17px, 1.6vw, 22px)/1.2 var(--sans); }
+        .meta { color: #626a75; font-size: 12px; line-height: 1.4; }
+        .meta + .meta { margin-top: 3px; }
+        .card-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 14px; }
+        .price { color: #101214; font-size: 19px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+        .price small { color: #626a75; font-size: 11px; font-weight: 600; }
+        .free { display: block; margin-top: 3px; color: #17804d; font-size: 10px; font-weight: 700; }
+        .free--none { color: #626a75; }
+        .button { display: inline-block; padding: 9px 12px; border-radius: 10px; background: #15191d; color: #fff; font-size: 12px; font-weight: 800; text-align: center; white-space: nowrap; }
         .button:hover { filter: brightness(1.1); }
-        .button--disabled { background: #51474a; color: #e0d4cc; }
+        .button--disabled { background: #e3e6e9; color: #5b6168; }
         .empty { margin-bottom: 56px; padding: 44px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: center; }
-        footer { margin-top: auto; border-top: 1px solid var(--line); padding: 20px 16px; color: var(--muted); font-size: 12px; text-align: center; }
+        .filter-empty[hidden] { display: none; }
+        .site-footer { margin-top: auto; border-top: 1px solid #e3e6e9; padding: 38px clamp(28px, 5vw, 72px) 18px; background: #fff; color: #29313b; }
+        .footer-grid { display: grid; width: min(1420px, 100%); grid-template-columns: 1.2fr 1fr 1fr; gap: clamp(24px, 5vw, 72px); margin: 0 auto; }
+        .footer-brand h2, .footer-column h2 { margin-bottom: 14px; color: #596575; font-size: 15px; font-weight: 600; }
+        .footer-brand strong { display: block; margin-bottom: 8px; color: #15191d; font: 700 27px/1 var(--serif); letter-spacing: .12em; }
+        .footer-brand p { max-width: 310px; color: #626a75; font-size: 14px; }
+        .footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+        .footer-column h2 { margin-bottom: 0; color: #29313b; }
+        .footer-column a { color: #46505d; font-size: 14px; }
+        .footer-column a:hover { color: #111820; text-decoration: underline; }
+        .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid #e5e8eb; color: #68717d; font-size: 12px; }
+        @media (max-width: 900px) {
+            .feature-slide { flex-basis: calc((100% - 16px) / 2); height: 270px; }
+            .feature-copy { padding: 16px; }
+            .date-calendar { padding: 14px 16px; }
+            .grid { gap: 10px; }
+            .card-body { padding: 12px 12px 14px; }
+            .card h2 { font-size: 16px; }
+            .meta { font-size: 10px; }
+            .card-footer { align-items: stretch; flex-direction: column; gap: 8px; }
+            .price { font-size: 17px; }
+            .button { font-size: 11px; padding: 8px; }
+            .free { font-size: 9px; }
+        }
+        @media (max-width: 620px) {
+            .featured { margin-top: 14px; }
+            .feature-slide { flex-basis: 100%; height: 260px; }
+            .date-calendar { border-radius: 18px; padding: 12px; }
+            .calendar-day { flex-basis: 48px; }
+            .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        }
+        @media (max-width: 360px) {
+            .grid { grid-template-columns: 1fr; }
+        }
         @media (max-width: 520px) {
-            .hero { min-height: clamp(130px, 30vh, 180px); }
+            .hero { min-height: clamp(110px, 22vh, 140px); }
             .toolbar { margin-top: 26px; }
-            h1 { font-size: 31px; }
+            .toolbar { align-items: flex-start; }
+            h1 { font-size: 29px; }
+            .filter-toggle { gap: 7px; padding: 0 11px; }
             .card-footer { align-items: flex-start; }
+            .site-footer { padding-top: 28px; }
+            .footer-grid { grid-template-columns: 1fr; gap: 26px; }
+            .footer-bottom { margin-top: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; }
         }
     </style>
 </head>
@@ -129,32 +212,93 @@
         </div>
     </header>
 
+    {% if events %}
+    <section class="featured" aria-label="Рекомендуемые мероприятия">
+        <div class="featured-track" id="featured-track">
+            {% for event in events %}
+            <article class="feature-slide" data-feature-slide>
+                {% if event.poster_image %}
+                <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
+                {% endif %}
+                <div class="feature-copy">
+                    <h2>{{ event.title }}</h2>
+                    <a class="feature-link" href="{{ url_for('main.event_page', event_id=event.id) }}">Выбрать место</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        <button class="feature-arrow feature-arrow--prev" id="feature-prev" type="button" aria-label="Предыдущее мероприятие">‹</button>
+        <button class="feature-arrow feature-arrow--next" id="feature-next" type="button" aria-label="Следующее мероприятие">›</button>
+    </section>
+    {% endif %}
+
     <main>
+        {% if events %}
+        <section class="date-calendar" aria-label="Календарь мероприятий">
+            <div class="calendar-top">
+                <p class="calendar-month" id="calendar-month"></p>
+                <div class="calendar-actions">
+                    <button class="calendar-nav" id="calendar-prev" type="button" aria-label="Предыдущие даты">‹</button>
+                    <button class="calendar-nav" id="calendar-next" type="button" aria-label="Следующие даты">›</button>
+                    <label class="calendar-picker-label" aria-label="Выбрать дату">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
+                        <input id="calendar-picker" type="date" aria-label="Выбрать дату">
+                    </label>
+                </div>
+            </div>
+            <div class="calendar-days" id="calendar-days">
+                <button class="calendar-all" id="calendar-all" type="button" aria-pressed="true">Все даты</button>
+            </div>
+        </section>
+        {% endif %}
         <div class="toolbar">
             <h1>Каталог мероприятий</h1>
+            <button class="filter-toggle" id="filter-toggle" type="button"
+                    aria-expanded="false" aria-controls="filters-panel">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"></path></svg>
+                <span>Фильтры</span>
+                <span class="filter-count" id="filter-count" aria-live="polite">{{ events | length }}</span>
+            </button>
         </div>
 
+        <section class="filters" id="filters-panel" aria-label="Фильтры мероприятий" hidden>
+            <label class="filter-field">
+                Категория
+                <select id="filter-category">
+                    <option value="">Все категории</option>
+                    {% for category in events | map(attribute="category") | unique | sort %}
+                    <option value="{{ category }}">{{ category }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="filter-field">
+                Место проведения
+                <select id="filter-venue">
+                    <option value="">Все места</option>
+                    {% for venue in events | map(attribute="venue") | unique | sort %}
+                    <option value="{{ venue }}">{{ venue }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button class="filter-reset" id="filter-reset" type="button">Сбросить</button>
+        </section>
+
         {% if events %}
-        <div class="grid">
+        <div class="grid" id="event-grid">
             {% for event in events %}
-            {% set when = event.event_date | date_parts %}
-            <article class="card">
-                <div class="poster {{ 'poster--theatre' if event.category == 'Театр' else 'poster--concert' }}">
-                    {% if event.category == 'Концерт' %}
-                    <img class="poster-photo" src="{{ url_for('static', filename='images/concert.jpg') }}" alt="" loading="lazy">
+            <article class="card event-card" data-category="{{ event.category }}" data-venue="{{ event.venue }}" data-date="{{ event.event_date[:10] }}">
+                <div class="poster {{ 'poster--curtain' if not event.poster_image else '' }}">
+                    {% if event.poster_image %}
+                    <img class="poster-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
                     {% endif %}
-                    <span class="badge">{{ event.category }}</span>
-                    <div class="date-block">
-                        <strong>{{ when.day }}</strong>
-                        <span>{{ when.month }}</span>
-                    </div>
-                    <div class="time">{{ when.weekday }}<br>{{ when.time }}</div>
+                    {% if event.age_limit is not none %}
+                    <span class="age-badge">{{ event.age_limit }}+</span>
+                    {% endif %}
                 </div>
                 <div class="card-body">
                     <h2>{{ event.title }}</h2>
                     <p class="meta">🗓 {{ event.event_date | ru_date }}</p>
-                    <p class="meta">⌛ {{ event.duration_minutes | duration_label }} ·
-                       {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
+                    <p class="meta">📍 {{ event.venue }}</p>
                     <div class="card-footer">
                         <div>
                             <div class="price">от {{ event.price }} <small>сомони</small></div>
@@ -170,14 +314,192 @@
             </article>
             {% endfor %}
         </div>
+        <p class="empty filter-empty" id="filter-empty" role="status" hidden>По выбранным фильтрам мероприятий нет.</p>
         {% else %}
-        <p class="empty">Пока нет доступных мероприятий.</p>
+        <p class="empty" id="filter-empty">Пока нет доступных мероприятий.</p>
         {% endif %}
     </main>
 
-    <footer>
-        SAHNA · Мероприятия и билеты в Душанбе ·
-        <a href="{{ url_for('admin.login') }}">Админ-панель</a>
+    <footer class="site-footer">
+        <div class="footer-grid">
+            <section class="footer-brand" aria-label="О сервисе SAHNA">
+                <h2>О сервисе</h2>
+                <strong>SAHNA</strong>
+                <p>Каталог мероприятий и билетов в Душанбе и Худжанде.</p>
+            </section>
+            <nav class="footer-column" aria-label="Покупателям">
+                <h2>Покупателям</h2>
+                <a href="#event-grid">Все мероприятия</a>
+                <a href="#filter-toggle">Фильтры по категории и месту</a>
+            </nav>
+            <nav class="footer-column" aria-label="Организаторам">
+                <h2>Организаторам</h2>
+                <a href="{{ url_for('admin.login') }}">Админ-панель</a>
+                <a href="{{ url_for('admin.login') }}">Добавить мероприятие</a>
+            </nav>
+        </div>
+        <div class="footer-bottom">
+            SAHNA · Мероприятия и билеты
+        </div>
     </footer>
+    <script>
+        (() => {
+            const toggle = document.getElementById("filter-toggle");
+            const panel = document.getElementById("filters-panel");
+            const categoryFilter = document.getElementById("filter-category");
+            const venueFilter = document.getElementById("filter-venue");
+            const reset = document.getElementById("filter-reset");
+            const count = document.getElementById("filter-count");
+            const empty = document.getElementById("filter-empty");
+            const cards = Array.from(document.querySelectorAll(".event-card"));
+
+            if (!toggle || !panel || !categoryFilter || !venueFilter || !reset || !count || !empty) return;
+
+            const calendar = document.getElementById("calendar-days");
+            const calendarAll = document.getElementById("calendar-all");
+            const calendarMonth = document.getElementBy("calendar-month");
+            const calendarPrev = document.getElementById("calendar-prev");
+            const calendarNext = document.getElementById("calendar-next");
+            const calendarPicker = document.getElementById("calendar-picker");
+
+            const monthNames = [
+                "январь", "февраль", "март", "апрель", "май", "июнь",
+                "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь",
+            ];
+            const weekdayNames = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+            const eventDates = new Set(cards.map((card) => card.dataset.date));
+            let selectedDate = null;
+
+            const parseDate = (value) => {
+                const [year, month, day] = value.split("-").map(Number);
+                return new Date(year, month - 1, day);
+            };
+            const formatDate = (date) => {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, "0");
+                const day = String(date.getDate()).padStart(2, "0");
+                return `${year}-${month}-${day}`;
+            };
+            const addDays = (date, days) => {
+                const result = new Date(date);
+                result.setDate(result.getDate() + days);
+                return result;
+            };
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const sortedEventDates = Array.from(eventDates).map(parseDate).sort((a, b) => a - b);
+            let windowStart = sortedEventDates.find((date) => date >= today) || sortedEventDates[0] || today;
+            windowStart = addDays(windowStart, -windowStart.getDay());
+
+            toggle.addEventListener("click", () => {
+                const isExpanded = toggle.getAttribute("aria-expanded") === "true";
+                toggle.setAttribute("aria-expanded", String(!isExpanded));
+                panel.hidden = isExpanded;
+            });
+
+            const applyFilters = () => {
+                let visibleCount = 0;
+                cards.forEach((card) => {
+                    const matchesCategory = !categoryFilter.value || card.dataset.category === categoryFilter.value;
+                    const matchesVenue = !venueFilter.value || card.dataset.venue === venueFilter.value;
+                    const matchesDate = !selectedDate || card.dataset.date === selectedDate;
+                    card.hidden = !(matchesCategory && matchesVenue && matchesDate);
+                    if (!card.hidden) visibleCount += 1;
+                });
+                count.textContent = String(visibleCount);
+                empty.hidden = visibleCount > 0;
+            };
+
+            const renderCalendar = () => {
+                if (!calendar || !calendarMonth || !calendarPicker) return;
+
+                Array.from(calendar.querySelectorAll(".calendar-day")).forEach((day) => day.remove());
+
+                const endDate = addDays(windowStart, 13);
+                if (windowStart.getMonth() === endDate.getMonth()) {
+                    calendarMonth.textContent = `${monthNames[windowStart.getMonth()].charAt(0).toUpperCase()}${monthNames[windowStart.getMonth()].slice(1)} ${windowStart.getFullYear()}`;
+                } else {
+                    calendarMonth.textContent =
+                        `${monthNames[windowStart.getMonth()].charAt(0).toUpperCase()}${monthNames[windowStart.getMonth()].slice(1)} — ` +
+                        `${monthNames[endDate.getMonth()]} ${endDate.getFullYear()}`;
+                }
+
+                for (let offset = 0; offset < 14; offset += 1) {
+                    const date = addDays(windowStart, offset);
+                    const value = formatDate(date);
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "calendar-day";
+                    button.dataset.date = value;
+                    button.setAttribute("aria-label", `${date.getDate()} ${monthNames[date.getMonth()]}`);
+                    button.setAttribute("aria-pressed", String(value === selectedDate));
+                    if (value === formatDate(today)) button.classList.add("is-today");
+                    if (eventDates.has(value)) button.classList.add("has-events");
+
+                    const number = document.createElement("span");
+                    number.className = "calendar-day__number";
+                    number.textContent = String(date.getDate());
+                    const weekday = document.createElement("span");
+                    weekday.className = "calendar-day__weekday";
+                    weekday.textContent = weekdayNames[date.getDay()];
+                    button.append(number, weekday);
+
+                    button.addEventListener("click", () => {
+                        selectedDate = value;
+                        calendarAll.setAttribute("aria-pressed", "false");
+                        if (calendarPicker) calendarPicker.value = value;
+                        renderCalendar();
+                        applyFilters();
+                    });
+                    calendar.insertBefore(button, null);
+                }
+            };
+
+            if (calendarAll) {
+                calendarAll.addEventListener("click", () => {
+                    selectedDate = null;
+                    calendarAll.setAttribute("aria-pressed", "true");
+                    if (calendarPicker) calendarPicker.value = "";
+                    renderCalendar();
+                    applyFilters();
+                });
+            }
+            if (calendarPrev) {
+                calendarPrev.addEventListener("click", () => {
+                    windowStart = addDays(windowStart, -14);
+                    renderCalendar();
+                });
+            }
+            if (calendarNext) {
+                calendarNext.addEventListener("click", () => {
+                    windowStart = addDays(windowStart, 14);
+                    renderCalendar();
+                });
+            }
+            if (calendarPicker) {
+                calendarPicker.addEventListener("change", () => {
+                    if (!calendarPicker.value) return;
+                    selectedDate = calendarPicker.value;
+                    const date = parseDate(selectedDate);
+                    windowStart = addDays(date, -date.getDay());
+                    calendarAll.setAttribute("aria-pressed", "false");
+                    renderCalendar();
+                    applyFilters();
+                });
+            }
+
+            categoryFilter.addEventListener("change", applyFilters);
+            venueFilter.addEventListener("change", applyFilters);
+            reset.addEventListener("click", () => {
+                categoryFilter.value = "";
+                venueFilter.value = "";
+                applyFilters();
+            });
+
+            renderCalendar();
+            applyFilters();
+        })();
+    </script>
 </body>
 </html>
