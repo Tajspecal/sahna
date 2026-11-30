@@ -135,6 +135,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
             ctx.fillRect(x, 0, 1, h);
         }
     });
+
     carpetTexture.wrapS = THREE.RepeatWrapping;
     carpetTexture.wrapT = THREE.RepeatWrapping;
     carpetTexture.repeat.set(3, 5);
@@ -196,27 +197,34 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     /* ------------------------------------------------------------------ */
     /*  Чёрный сценический занавес                                         */
     /* ------------------------------------------------------------------ */
-    const curtainTexture = canvasTexture(1024, 512, (ctx, w, h) => {
-        ctx.fillStyle = '#050505';
+    const screenTexture = canvasTexture(1024, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#16090c';
         ctx.fillRect(0, 0, w, h);
         for (let x = 0; x < w; x += 64) {
             const fold = ctx.createLinearGradient(x, 0, x + 64, 0);
-            fold.addColorStop(0, 'rgba(0, 0, 0, .8)');
-            fold.addColorStop(.28, 'rgba(90, 42, 38, .12)');
-            fold.addColorStop(.55, 'rgba(0, 0, 0, .2)');
-            fold.addColorStop(1, 'rgba(0, 0, 0, .85)');
+            fold.addColorStop(0, 'rgba(0, 0, 0, .68)');
+            fold.addColorStop(.24, 'rgba(112, 42, 44, .42)');
+            fold.addColorStop(.5, 'rgba(43, 14, 19, .2)');
+            fold.addColorStop(.78, 'rgba(112, 42, 44, .32)');
+            fold.addColorStop(1, 'rgba(0, 0, 0, .72)');
             ctx.fillStyle = fold;
             ctx.fillRect(x, 0, 64, h);
         }
         const shade = ctx.createLinearGradient(0, 0, 0, h);
-        shade.addColorStop(0, 'rgba(0, 0, 0, .55)');
-        shade.addColorStop(.22, 'rgba(0, 0, 0, 0)');
-        shade.addColorStop(.82, 'rgba(0, 0, 0, 0)');
-        shade.addColorStop(1, 'rgba(0, 0, 0, .45)');
+        shade.addColorStop(0, 'rgba(0, 0, 0, .38)');
+        shade.addColorStop(.5, 'rgba(0, 0, 0, 0)');
+        shade.addColorStop(1, 'rgba(0, 0, 0, .42)');
         ctx.fillStyle = shade;
         ctx.fillRect(0, 0, w, h);
+        ctx.shadowColor = 'rgba(0, 0, 0, .85)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#e6bf82';
+        ctx.font = '700 96px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SAHNA', w / 2, h / 2);
     });
-    const screenMaterial = new THREE.MeshBasicMaterial({ map: curtainTexture, toneMapped: false });
+    const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false });
     addMesh(
         new THREE.BoxGeometry(SCREEN.width + 0.32, SCREEN.height + 0.32, 0.2),
         standard(0x151719, { metalness: 0.55, roughness: 0.42 }),
@@ -232,29 +240,10 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     addBox(0.09, SCREEN.height + 0.12, 0.08, screenTrim, SCREEN.width / 2 + 0.045, SCREEN.y, SCREEN.z + 0.08);
     addBox(SCREEN.width + 0.12, 0.09, 0.08, screenTrim, 0, SCREEN.y + SCREEN.height / 2 + 0.045, SCREEN.z + 0.08);
     addBox(SCREEN.width + 0.12, 0.09, 0.08, screenTrim, 0, SCREEN.y - SCREEN.height / 2 - 0.045, SCREEN.z + 0.08);
-    if (EVENT.posterUrl) {
-        new THREE.TextureLoader().load(EVENT.posterUrl, (texture) => {
-            texture.colorSpace = THREE.SRGBColorSpace;
-            const imageAspect = texture.image.width / texture.image.height;
-            const screenAspect = SCREEN.width / SCREEN.height;
-            if (imageAspect < screenAspect) {
-                texture.repeat.y = imageAspect / screenAspect;
-                texture.offset.y = (1 - texture.repeat.y) / 2;
-            } else {
-                texture.repeat.x = screenAspect / imageAspect;
-                texture.offset.x = (1 - texture.repeat.x) / 2;
-            }
-            screenMaterial.map = texture;
-            screenMaterial.needsUpdate = true;
-        }, undefined, () => {
-            showFatalError('Не удалось загрузить фотографию мероприятия.');
-        });
-    }
-
     {
         const stageRig = new THREE.Group();
         scene.add(stageRig);
-        const metal = standard(0x64757b, { metalness: 0.35, roughness: 0.48 });
+        const metal = standard(0x806044, { metalness: 0.42, roughness: 0.46 });
         const darkMetal = standard(0x101619, { metalness: 0.5, roughness: 0.48 });
         const vertical = point(0, 1, 0);
 
@@ -293,7 +282,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
             }
         }
 
-        const fixtureColors = [0x42d8ee, 0x5586ff, 0xffe6c1, 0x42d8ee, 0x5586ff, 0xffe6c1, 0x42d8ee];
+        const fixtureColors = [0xffc66c, 0xffe0ad, 0xfff0d2, 0xffc66c, 0xffe0ad, 0xfff0d2, 0xffc66c];
         fixtureColors.forEach((color, index) => {
             const fixtureSpan = STAGE_WIDTH * 0.76;
             const x = -fixtureSpan / 2 + (fixtureSpan / (fixtureColors.length - 1)) * index;
@@ -309,9 +298,9 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         });
 
         [
-            { color: 0x35d7ef, intensity: 30, position: [-6.5, 5.5, -3.2] },
-            { color: 0x4f78ff, intensity: 24, position: [0, 6.5, -4.5] },
-            { color: 0x35d7ef, intensity: 30, position: [6.5, 5.5, -3.2] },
+            { color: 0xffc078, intensity: 24, position: [-6.5, 5.5, -3.2] },
+            { color: 0xffe0ad, intensity: 30, position: [0, 6.5, -4.5] },
+            { color: 0xffc078, intensity: 24, position: [6.5, 5.5, -3.2] },
         ].forEach(({ color, intensity, position }) => {
             const light = new THREE.PointLight(color, intensity, 18, 1.5);
             light.position.set(...position);
@@ -319,15 +308,15 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         });
 
         const sideScreenTexture = canvasTexture(512, 512, (ctx, w, h) => {
-            ctx.fillStyle = '#06141d';
+            ctx.fillStyle = '#16090c';
             ctx.fillRect(0, 0, w, h);
             const glow = ctx.createLinearGradient(0, 0, w, h);
-            glow.addColorStop(0, '#12364b');
-            glow.addColorStop(0.5, '#11a6b5');
-            glow.addColorStop(1, '#071923');
+            glow.addColorStop(0, '#2b1015');
+            glow.addColorStop(0.5, '#8a4c31');
+            glow.addColorStop(1, '#1b0b0e');
             ctx.fillStyle = glow;
             ctx.fillRect(55, 55, w - 110, h - 110);
-            ctx.strokeStyle = 'rgba(144, 255, 255, .8)';
+            ctx.strokeStyle = 'rgba(232, 191, 130, .72)';
             ctx.lineWidth = 12;
             ctx.strokeRect(70, 70, w - 140, h - 140);
             ctx.beginPath();
@@ -383,37 +372,48 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     /* ------------------------------------------------------------------ */
     /*  Зрительный зал: ряды на ступенях и центральный проход              */
     /* ------------------------------------------------------------------ */
-    const ARC_CENTER_Z = -32;   // ряды слегка изогнуты в сторону сцены
     const FIRST_ROW_Z = 3;
     const ROW_DEPTH = 1.15;
     const FIRST_HEIGHT = 0.15;
     const ROW_RISE = 0.24;      // каждый следующий ряд выше по оси Y
     const SEAT_SPACING = 0.9;
     const AISLE_WIDTH = 1.8;
+    const WIDE_AISLE_WIDTH = 3.6;
+    const CROSS_AISLE_DEPTH = ROW_DEPTH;
+    const SPLIT_ROWS = EVENT.splitRows;
+    const MAX_SEAT_ANGLE = 0.2;
     const EYE_HEIGHT = 1.2;     // высота глаз сидящего зрителя над ступенью
 
     const rowNumbers = [...new Set(SEATS.map((s) => s.row_num))].sort((a, b) => a - b);
     const rows = rowNumbers.map((number, index) => {
         const seats = SEATS.filter((s) => s.row_num === number).sort((a, b) => a.seat_num - b.seat_num);
         const leftCount = Math.ceil(seats.length / 2);
-        // Смещение кресла от середины зала: отрицательное — слева от прохода
-        const offsets = seats.map((_, i) => (i < leftCount
-            ? -(AISLE_WIDTH / 2 + (leftCount - i - 0.5) * SEAT_SPACING)
-            : AISLE_WIDTH / 2 + (i - leftCount + 0.5) * SEAT_SPACING));
+        const hasCenterAisle = SPLIT_ROWS === 0 || index < SPLIT_ROWS;
+        const centerAisleWidth = hasCenterAisle
+            ? (SPLIT_ROWS > 0 ? WIDE_AISLE_WIDTH : AISLE_WIDTH)
+            : 0;
+        const offsets = seats.map((_, i) => {
+            if (!hasCenterAisle) return (i - (seats.length - 1) / 2) * SEAT_SPACING;
+            return i < leftCount
+                ? -(centerAisleWidth / 2 + (leftCount - i - 0.5) * SEAT_SPACING)
+                : centerAisleWidth / 2 + (i - leftCount + 0.5) * SEAT_SPACING;
+        });
         return {
             number,
             seats,
             offsets,
             halfWidth: Math.max(...offsets.map(Math.abs)),
-            radius: FIRST_ROW_Z - ARC_CENTER_Z + index * ROW_DEPTH,
+            hasCenterAisle,
+            centerAisleWidth,
+            z: FIRST_ROW_Z + index * ROW_DEPTH
+                + (SPLIT_ROWS > 0 && index >= SPLIT_ROWS ? CROSS_AISLE_DEPTH : 0),
             height: FIRST_HEIGHT + index * ROW_RISE,
         };
     });
     const hallHalfWidth = Math.max(...rows.map((r) => r.halfWidth)) + 1.4;
 
-    function arcPoint(radius, offset, y) {
-        const angle = offset / radius;
-        return point(radius * Math.sin(angle), y, ARC_CENTER_Z + radius * Math.cos(angle));
+    function rowPoint(row, offset, y) {
+        return point(offset, y, row.z);
     }
 
     const stepMeshes = [];
@@ -422,32 +422,49 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     const aisleLight = basic(0x704b35);
 
     function buildStep(row) {
-        const inner = row.radius - ROW_DEPTH / 2;
-        const outer = row.radius + ROW_DEPTH / 2;
-        const maxAngle = hallHalfWidth / row.radius;
-        const segments = 32;
-        const shape = new THREE.Shape();
-        // Контур рисуется в плоскости XY, затем «кладётся» на пол
-        for (let i = 0; i <= segments; i++) {
-            const a = -maxAngle + (2 * maxAngle * i) / segments;
-            const x = outer * Math.sin(a);
-            const y = -outer * Math.cos(a);
-            if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+        if (row.hasCenterAisle) {
+            const sectionWidth = hallHalfWidth - row.centerAisleWidth / 2;
+            const sectionCenter = (hallHalfWidth + row.centerAisleWidth / 2) / 2;
+            for (const side of [-1, 1]) {
+                stepMeshes.push(addBox(
+                    sectionWidth,
+                    row.height,
+                    ROW_DEPTH,
+                    stepMaterial,
+                    side * sectionCenter,
+                    row.height / 2,
+                    row.z,
+                ));
+            }
+            addBox(
+                row.centerAisleWidth - 0.25,
+                0.02,
+                ROW_DEPTH,
+                carpetMaterial,
+                0,
+                row.height + 0.012,
+                row.z,
+            );
+            addBox(
+                row.centerAisleWidth - 0.25,
+                0.03,
+                0.045,
+                aisleLight,
+                0,
+                row.height + 0.02,
+                row.z - ROW_DEPTH / 2 + 0.03,
+            );
+        } else {
+            stepMeshes.push(addBox(
+                hallHalfWidth * 2,
+                row.height,
+                ROW_DEPTH,
+                stepMaterial,
+                0,
+                row.height / 2,
+                row.z,
+            ));
         }
-        for (let i = segments; i >= 0; i--) {
-            const a = -maxAngle + (2 * maxAngle * i) / segments;
-            shape.lineTo(inner * Math.sin(a), -inner * Math.cos(a));
-        }
-        shape.closePath();
-
-        const geometry = new THREE.ExtrudeGeometry(shape, { depth: row.height, bevelEnabled: false });
-        geometry.rotateX(-Math.PI / 2);
-        stepMeshes.push(addMesh(geometry, stepMaterial, 0, 0, ARC_CENTER_Z));
-
-        // Дорожка в проходе с подсветкой кромки
-        const z = ARC_CENTER_Z + row.radius;
-        addBox(AISLE_WIDTH - 0.25, 0.02, ROW_DEPTH, carpetMaterial, 0, row.height + 0.012, z);
-        addBox(AISLE_WIDTH - 0.25, 0.03, 0.045, aisleLight, 0, row.height + 0.02, z - ROW_DEPTH / 2 + 0.03);
     }
 
     function buildRowLabels(row) {
@@ -464,14 +481,35 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
         for (const side of [-1, 1]) {
             const sprite = new THREE.Sprite(material);
             sprite.scale.set(0.72, 0.54, 1);
-            sprite.position.copy(arcPoint(row.radius, side * (row.halfWidth + 0.9), row.height + 0.5));
+            sprite.position.copy(rowPoint(row, side * (row.halfWidth + 0.9), row.height + 0.5));
             scene.add(sprite);
         }
     }
 
     rows.forEach((row) => { buildStep(row); buildRowLabels(row); });
+    if (SPLIT_ROWS > 0 && rows.length > SPLIT_ROWS) {
+        const beforeAisle = rows[SPLIT_ROWS - 1];
+        const afterAisle = rows[SPLIT_ROWS];
+        addBox(
+            hallHalfWidth * 2,
+            0.02,
+            CROSS_AISLE_DEPTH,
+            carpetMaterial,
+            0,
+            beforeAisle.height + 0.012,
+            (beforeAisle.z + afterAisle.z) / 2,
+        );
+    }
     // Дорожка между сценой и первым рядом
-    addBox(AISLE_WIDTH - 0.25, 0.02, FIRST_ROW_Z - ROW_DEPTH / 2, carpetMaterial, 0, 0.012, (FIRST_ROW_Z - ROW_DEPTH / 2) / 2);
+    addBox(
+        rows[0].centerAisleWidth - 0.25,
+        0.02,
+        FIRST_ROW_Z - ROW_DEPTH / 2,
+        carpetMaterial,
+        0,
+        0.012,
+        (FIRST_ROW_Z - ROW_DEPTH / 2) / 2,
+    );
 
     /* ------------------------------------------------------------------ */
     /*  Кресла (InstancedMesh: сотни кресел без потери скорости)           */
@@ -572,8 +610,8 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     rows.forEach((row) => {
         row.seats.forEach((data, i) => {
             const index = seatObjects.length;
-            const position = arcPoint(row.radius, row.offsets[i], row.height);
-            const angle = row.offsets[i] / row.radius; // кресло повёрнуто к сцене
+            const position = rowPoint(row, row.offsets[i], row.height);
+            const angle = (row.offsets[i] / row.halfWidth) * MAX_SEAT_ANGLE;
 
             seatDummy.position.copy(position);
             seatDummy.rotation.y = angle;

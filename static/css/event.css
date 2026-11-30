@@ -30,15 +30,6 @@
             background: #10090a;
         }
         .hall canvas { display: block; width: 100%; height: 100%; }
-        .hint {
-            position: absolute;
-            right: 14px;
-            bottom: 18px;
-            color: var(--muted);
-            font-size: 12px;
-            pointer-events: none;
-            text-shadow: 0 1px 6px #000;
-        }
         .tooltip {
             position: absolute;
             transform: translate(-50%, calc(-100% - 14px));
@@ -68,6 +59,7 @@
         }
         .overlay {
             position: absolute;
+            z-index: 30;
             inset: 0;
             display: flex;
             align-items: center;
@@ -78,6 +70,71 @@
             color: var(--muted);
             font-weight: 600;
         }
+        .view-toolbar {
+            position: absolute;
+            z-index: 10;
+            top: 14px;
+            left: 14px;
+            display: flex;
+            max-width: calc(100vw - 90px);
+            gap: 6px;
+            overflow-x: auto;
+            padding: 4px;
+            border: 1px solid rgba(214, 164, 94, .3);
+            border-radius: 15px;
+            background: rgba(16, 9, 10, .78);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            scrollbar-width: none;
+        }
+        .view-toolbar::-webkit-scrollbar { display: none; }
+        .view-button {
+            display: inline-flex;
+            min-height: 36px;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 0 13px;
+            border: 1px solid transparent;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, .045);
+            color: var(--text);
+            font: 700 12px var(--sans);
+            white-space: nowrap;
+            cursor: pointer;
+            transition: color .18s, background .18s, border-color .18s;
+        }
+        .view-button:hover { border-color: rgba(214, 164, 94, .4); background: rgba(214, 164, 94, .1); }
+        .view-button.is-active { border-color: rgba(255, 238, 210, .4); background: linear-gradient(135deg, #e5b66f, #c58b45); color: #21130b; }
+        .view-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+        .view-controls {
+            position: absolute;
+            z-index: 10;
+            top: 14px;
+            right: 14px;
+            display: grid;
+            gap: 7px;
+        }
+        .view-controls button {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border: 1px solid rgba(214, 164, 94, .35);
+            border-radius: 12px;
+            background: rgba(25, 14, 16, .86);
+            color: var(--text);
+            font: 700 20px/1 var(--sans);
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: color .18s, background .18s, border-color .18s;
+        }
+        .view-controls button:hover:not(:disabled) { border-color: var(--accent); background: rgba(214, 164, 94, .16); color: var(--accent); }
+        .view-controls button:disabled { opacity: .42; cursor: not-allowed; }
 
         /* Панель оформления */
         .panel {
@@ -139,6 +196,47 @@
         .choice span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
         .choice strong { display: block; font-family: var(--serif); font-size: 28px; line-height: 1.1; color: var(--accent); }
         .choice-note { font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+        .price-legend {
+            display: grid;
+            gap: 5px;
+        }
+        .price-legend--hud {
+            position: absolute;
+            z-index: 5;
+            top: auto;
+            bottom: 18px;
+            left: 18px;
+            width: max-content;
+            max-width: calc(100vw - 36px);
+            gap: 8px;
+            padding: 9px 12px;
+            border: 1px solid rgba(214, 164, 94, .3);
+            border-radius: 12px;
+            background: rgba(16, 9, 10, .78);
+            color: var(--text);
+            text-shadow: 0 1px 5px #000, 0 0 8px #000;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .price-legend--hud p {
+            min-height: 16px;
+            gap: 16px;
+            font-size: 12px;
+        }
+        .price-legend p {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 0;
+            color: var(--muted);
+            font-size: 10px;
+        }
+        .price-legend__swatch { display: block; width: 11px; height: 11px; flex: 0 0 11px; border-radius: 50%; }
+        .price-legend__swatch--back { background: #43bd78; }
+        .price-legend__swatch--middle { background: #11a6d3; }
+        .price-legend__swatch--elite { background: #d914ed; }
+        .price-legend strong { color: #f0cf98; font-size: 11px; white-space: nowrap; }
         .seat-exit {
             width: 100%;
             margin: 4px 0 8px;
@@ -198,7 +296,16 @@
         }
 
         @media (max-width: 700px) {
-            .hint { display: none; }
+            .price-legend--hud {
+                top: auto;
+                bottom: 12px;
+                left: 12px;
+                max-width: calc(100vw - 24px);
+            }
+            .view-toolbar { top: 8px; right: 64px; left: 8px; max-width: none; gap: 4px; padding: 3px; border-radius: 12px; }
+            .view-button { min-height: 34px; padding: 0 10px; font-size: 10px; }
+            .view-controls { top: 8px; right: 8px; gap: 5px; }
+            .view-controls button { width: 38px; height: 38px; border-radius: 10px; }
             .panel {
                 top: 12px;
                 right: 12px;

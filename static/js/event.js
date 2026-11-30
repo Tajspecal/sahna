@@ -11,6 +11,11 @@ import { createEventScene } from './event-scene.js';
         ticketPanel: document.getElementById('ticket-panel'),
         panelClose: document.getElementById('panel-close'),
         panelExpand: document.getElementById('panel-expand'),
+        viewButtons: [...document.querySelectorAll('[data-camera-view]')],
+        fullscreen: document.getElementById('fullscreen-toggle'),
+        zoomIn: document.getElementById('zoom-in'),
+        zoomOut: document.getElementById('zoom-out'),
+        resetView: document.getElementById('reset-view'),
         exitSeat: document.getElementById('seat-exit'),
         bookingFields: document.getElementById('booking-fields'),
         row: document.getElementById('sel-row'),
@@ -56,31 +61,61 @@ import { createEventScene } from './event-scene.js';
         hitMesh, stepMeshes, paintSeat, highlight, marker, EYE_HEIGHT,
     } = sceneState;
 
-    const OVERVIEW_TARGET = point(0, 3.2, -5);
-    const OVERVIEW_OFFSET = point(0, 4, 25.5);
     const STAGE_FOCUS = point(0, 3.5, SCREEN.z);
 
-    function topView() {
-        const target = point(0, 3.2, -4);
-        const narrowScreenFactor = Math.max(
-            Math.min(Math.max(1, 1.35 / camera.aspect), 1.35),
-            EVENT.roomWidth / 26,
+    function hallView() {
+        const target = point(0, 7, 8);
+        const fitFactor = Math.max(
+            Math.min(Math.max(1, 1.5 / camera.aspect), 1.4),
+            EVENT.roomWidth / 36,
         );
-        const position = point(0, 10.5, 28);
-        position.sub(target).multiplyScalar(narrowScreenFactor).add(target);
-        return { position, target, fov: 58 };
+        const position = point(0, 42, 38);
+        position.sub(target).multiplyScalar(fitFactor).add(target);
+        return { position, target, fov: 44 };
     }
 
     function overviewView() {
-        // На узких экранах отодвигаем камеру, чтобы сцена помещалась целиком
-        const factor = Math.max(
-            Math.min(Math.max(1, 1.4 / camera.aspect), 2),
-            EVENT.roomWidth / 26,
+        const target = point(0, 7, 8);
+        const fitFactor = Math.max(
+            Math.min(Math.max(1, 1.4 / camera.aspect), 1.8),
+            EVENT.roomWidth / 36,
         );
+        const position = point(0, 47, 43);
+        position.sub(target).multiplyScalar(fitFactor).add(target);
+        return { position, target, fov: 48 };
+    }
+
+    function topView() {
+        const target = point(0, 0, 9);
+        const distance = Math.max(38, EVENT.roomWidth * 1.15);
         return {
-            position: OVERVIEW_TARGET.clone().addScaledVector(OVERVIEW_OFFSET, factor),
-            target: OVERVIEW_TARGET.clone(),
+            position: point(0, distance, 9),
+            target,
             fov: 44,
+        };
+    }
+
+    function planView() {
+        const target = point(0, 0, 9);
+        const distance = Math.max(45, EVENT.roomWidth * 1.3);
+        return { position: point(0, distance, 9), target, fov: 38 };
+    }
+
+    function sideView() {
+        const target = point(0, 3.2, -3);
+        const sideDistance = EVENT.roomWidth / 2 + 14;
+        return {
+            position: point(sideDistance, 14, 4),
+            target,
+            fov: 48,
+        };
+    }
+
+    function stageView() {
+        return {
+            position: point(0, 8, -2),
+            target: point(0, 3.5, 14),
+            fov: 52,
         };
     }
 
@@ -94,15 +129,19 @@ import { createEventScene } from './event-scene.js';
 
     const PI = Math.PI;
     const LIMITS = {
-        top: { zoom: true, pan: true, distance: [4, 48], polar: [0.12 * PI, 0.49 * PI], azimuth: Infinity, rotate: 0.9 },
-        overview: { zoom: true, pan: false, distance: [8, 80], polar: [0.22 * PI, 0.485 * PI], azimuth: 0.18 * PI, rotate: 0.7 },
+        hall: { zoom: true, pan: false, distance: [8, 80], polar: [0.12 * PI, 0.49 * PI], azimuth: 0.45 * PI, rotate: 0.7 },
+        overview: { zoom: true, pan: false, distance: [8, 90], polar: [0.12 * PI, 0.49 * PI], azimuth: Infinity, rotate: 0.8 },
+        top: { zoom: true, pan: false, distance: [12, 80], polar: [0.12 * PI, 0.49 * PI], azimuth: Infinity, rotate: 0.8 },
+        plan: { zoom: true, pan: true, distance: [24, 80], polar: [0.005 * PI, 0.08 * PI], azimuth: 0.04 * PI, rotate: false },
+        side: { zoom: true, pan: false, distance: [8, 80], polar: [0.12 * PI, 0.49 * PI], azimuth: Infinity, rotate: 0.8 },
+        stage: { zoom: true, pan: false, distance: [8, 70], polar: [0.12 * PI, 0.49 * PI], azimuth: Infinity, rotate: 0.8 },
         // С места мы «поворачиваем голову», поэтому направление перетаскивания обратное
         seat: { zoom: false, pan: false, distance: [0.05, 0.15], polar: [0.28 * PI, 0.68 * PI], azimuth: Infinity, rotate: -0.35 },
     };
-    const PAN_MIN = point(-10, -4, -6);
-    const PAN_MAX = point(10, 10, 26);
+    const PAN_MIN = point(-EVENT.roomWidth / 2, -4, -8);
+    const PAN_MAX = point(EVENT.roomWidth / 2, 20, 32);
 
-    let currentMode = 'top';
+    let currentMode = 'hall';
     let selectedSeat = null;
     let flight = null;
     let userMoved = false;
@@ -113,7 +152,7 @@ import { createEventScene } from './event-scene.js';
         controls.enableZoom = limits.zoom;
         controls.enablePan = limits.pan;
         controls.enableRotate = limits.rotate !== false;
-        controls.zoomToCursor = mode === 'top'; // приближение туда, куда указывает мышь
+        controls.zoomToCursor = mode === 'hall' || mode === 'overview' || mode === 'top';
         controls.zoomSpeed = 0.8;
         controls.panSpeed = 0.7;
         [controls.minDistance, controls.maxDistance] = limits.distance;
@@ -126,6 +165,12 @@ import { createEventScene } from './event-scene.js';
     function showMode(mode) {
         currentMode = mode;
         marker.visible = Boolean(selectedSeat) && mode !== 'seat';
+        ui.viewButtons.forEach((button) => {
+            button.classList.toggle('is-active', button.dataset.cameraView === mode);
+            button.setAttribute('aria-pressed', String(button.dataset.cameraView === mode));
+        });
+        ui.zoomIn.disabled = !LIMITS[mode].zoom;
+        ui.zoomOut.disabled = !LIMITS[mode].zoom;
     }
 
     function flyTo(mode, view) {
@@ -149,6 +194,21 @@ import { createEventScene } from './event-scene.js';
         hideHover();
         showMode(mode);
     }
+
+    const CAMERA_VIEWS = {
+        hall: hallView,
+        overview: overviewView,
+        top: topView,
+        plan: planView,
+        side: sideView,
+        stage: stageView,
+    };
+    ui.viewButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const mode = button.dataset.cameraView;
+            flyTo(mode, CAMERA_VIEWS[mode]());
+        });
+    });
 
     function finishFlight() {
         const { mode, position, target, fov } = flight;
@@ -194,7 +254,7 @@ import { createEventScene } from './event-scene.js';
     }
 
     function updateDrone(delta) {
-        if (currentMode !== 'top' || droneKeys.size === 0) return;
+        if (!['hall', 'overview', 'top'].includes(currentMode) || droneKeys.size === 0) return;
 
         const forward = camera.getWorldDirection(point(0, 0, 0));
         forward.y = 0;
@@ -253,6 +313,46 @@ import { createEventScene } from './event-scene.js';
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { ui.toast.hidden = true; }, 2200);
     }
+
+    function zoomBy(factor) {
+        if (flight || !LIMITS[currentMode].zoom) return;
+        const distance = camera.position.distanceTo(controls.target);
+        const nextDistance = THREE.MathUtils.clamp(
+            distance * factor,
+            controls.minDistance,
+            controls.maxDistance,
+        );
+        const direction = camera.position.clone().sub(controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(direction, nextDistance);
+        controls.update();
+        userMoved = true;
+    }
+
+    ui.zoomIn.addEventListener('click', () => zoomBy(0.82));
+    ui.zoomOut.addEventListener('click', () => zoomBy(1.22));
+    ui.resetView.addEventListener('click', () => {
+        if (flight) return;
+        if (selectedSeat) flyTo('seat', seatView(selectedSeat));
+        else flyTo('hall', hallView());
+    });
+    ui.fullscreen.addEventListener('click', () => {
+        if (!document.fullscreenEnabled) {
+            showToast('Полный экран недоступен в этом браузере.');
+            return;
+        }
+        const fullscreenAction = document.fullscreenElement
+            ? document.exitFullscreen()
+            : ui.hall.requestFullscreen();
+        fullscreenAction.catch((error) => {
+            console.error('Не удалось изменить режим полного экрана.', error);
+            showToast('Не удалось изменить режим полного экрана.');
+        });
+    });
+    document.addEventListener('fullscreenchange', () => {
+        const label = document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран';
+        ui.fullscreen.setAttribute('aria-label', label);
+        ui.fullscreen.title = label;
+    });
 
     function selectSeat(seat) {
         if (seat.data.is_booked === 1) {
@@ -313,7 +413,7 @@ import { createEventScene } from './event-scene.js';
         ui.ticketPanel.classList.remove('is-open');
         setTicketExpanded(false);
         hideHover();
-        flyTo('top', topView());
+        flyTo('hall', hallView());
     }
 
     function setHovered(seat) {
@@ -380,8 +480,8 @@ import { createEventScene } from './event-scene.js';
     /* ------------------------------------------------------------------ */
     /*  Запуск                                                             */
     /* ------------------------------------------------------------------ */
-    function placeTopView() {
-        const view = topView();
+    function placeHallView() {
+        const view = hallView();
         camera.position.copy(view.position);
         camera.fov = view.fov;
         camera.updateProjectionMatrix();
@@ -396,12 +496,12 @@ import { createEventScene } from './event-scene.js';
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        if (currentMode === 'top' && !flight && !userMoved) placeTopView();
+        if (currentMode === 'hall' && !flight && !userMoved) placeHallView();
     }
 
-    // Страница открывается с видом сверху: видны все кресла и сцена
-    applyControlLimits('top');
-    showMode('top');
+    // Начинаем с приподнятого вида из зала, как на схеме зрительного зала.
+    applyControlLimits('hall');
+    showMode('hall');
     resize();
     new ResizeObserver(resize).observe(ui.hall);
 
@@ -424,7 +524,7 @@ import { createEventScene } from './event-scene.js';
             updateFlight(delta);
         } else {
             controls.update();
-            if (currentMode === 'top') {
+            if (['hall', 'overview', 'top'].includes(currentMode)) {
                 updateDrone(delta);
                 keepInsideHall();
             }

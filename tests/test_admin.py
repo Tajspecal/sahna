@@ -9,7 +9,14 @@ from pathlib import Path
 
 from app import create_app
 from config import DEFAULT_VENUE, KOHISURUSH_VENUE, VENUE_LAYOUTS
-from database import connect_db, delete_event, fetch_seats, init_db
+from database import (
+    connect_db,
+    delete_event,
+    ensure_halls,
+    fetch_seats,
+    init_db,
+    seat_price_tier_for_row,
+)
 
 
 class AdminPanelTests(unittest.TestCase):
@@ -81,8 +88,9 @@ class AdminPanelTests(unittest.TestCase):
             expected_seats = db.execute(
                 "SELECT COUNT(*) FROM seats WHERE is_booked = 0"
             ).fetchone()[0]
-            expected_rows = sum(
-                len(VENUE_LAYOUTS[row["venue"]]["row_seat_counts"])
+            expected_aisles = sum(
+                VENUE_LAYOUTS[row["venue"]]["split_rows"]
+                or len(VENUE_LAYOUTS[row["venue"]]["row_seat_counts"])
                 for row in db.execute("SELECT venue FROM events")
             )
         finally:
@@ -93,9 +101,10 @@ class AdminPanelTests(unittest.TestCase):
         )
         self.assertEqual(
             dashboard_html.count('class="seat-map-aisle"'),
-            expected_rows,
+            expected_aisles,
         )
-        self.assertIn("--seat-curve:", dashboard_html)
+        self.assertIn("seat-map-cells--continuous", dashboard_html)
+        self.assertIn("seat-map-row--cross-aisle", dashboard_html)
         return self.csrf_token(dashboard)
 
     def test_admin_requires_login_and_csrf(self):
@@ -150,6 +159,17 @@ class AdminPanelTests(unittest.TestCase):
         response = self.client.get("/event/1")
         self.assertEqual(response.status_code, 200)
         event_html = response.get_data(as_text=True)
+        self.assertNotIn("Мышь — осмотр", event_html)
+        self.assertNotRegex(
+            event_html,
+            r">\s*(?:Задние|Средние|Элитные), ряды",
+        )
+        self.assertNotIn("Тарифы мест", event_html)
+        self.assertLess(
+            event_html.index('class="price-legend price-legend--hud"'),
+            event_html.index('<aside class="panel"'),
+        )
+        self.assertEqual(event_html.count('class="price-legend__swatch '), 3)
         self.assertNotIn('class="legend"', event_html)
         event_json = re.search(
             r'<script type="application/json" id="event-data">(.*?)</script>',
@@ -158,6 +178,106 @@ class AdminPanelTests(unittest.TestCase):
         )
         self.assertIsNotNone(event_json)
         self.assertTrue(json.loads(event_json.group(1))["priceZonesColored"])
+
+    def test_only_first_four_rows_use_elite_tariff_at_both_venues(self):
+        for venue, layout in VENUE_LAYOUTS.items():
+            with self.subTest(venue=venue):
+                self.assertEqual(layout["front_row_end"], 4)
+                self.assertEqual(
+                    [seat_price_tier_for_row(venue, row) for row in range(1, 6)],
+                    ["front", "front", "front", "front", "middle"],
+                )
+                self.assertEqual(
+                    seat_price_tier_for_row(
+                        venue,
+                        layout["middle_row_end"] + 1,
+                    ),
+                    "back",
+                )
+
+        self.login()
+        dashboard_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn("Элитный тариф", dashboard_html)
+        self.assertIn("1–4", dashboard_html)
+
+    def test_default_event_page_uses_the_reference_seating_plan(self):
+        response = self.client.get("/event/1")
+        self.assertEqual(response.status_code, 200)
+        event_html = response.get_data(as_text=True)
+        event_data = re.search(
+            r'<script type="application/json" id="event-data">(.*?)</script>',
+            event_html,
+            re.DOTALL,
+        )
+        seats_data = re.search(
+            r'<script type="application/json" id="seats-data">(.*?)</script>',
+            event_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(event_data)
+        self.assertIsNotNone(seats_data)
+        self.assertEqual(json.loads(event_data.group(1))["splitRows"], 7)
+        expected_counts = (32,) * 7 + (35,) * 11
+        seats = json.loads(seats_data.group(1))
+        row_counts = {}
+        for seat in seats:
+            row_counts[seat["row_num"]] = row_counts.get(seat["row_num"], 0) + 1
+        self.assertEqual(tuple(row_counts[row] for row in sorted(row_counts)), expected_counts)
+
+    def test_ensure_halls_removes_unused_legacy_seats_but_keeps_bookings(self):
+        db = connect_db(str(self.database_path))
+        try:
+            event_id = db.execute(
+                "SELECT id FROM events WHERE venue = ? ORDER BY id LIMIT 1",
+                (DEFAULT_VENUE,),
+            ).fetchone()["id"]
+            booked_seat = db.execute(
+                "SELECT id FROM seats WHERE event_id = ? AND row_num = 18 "
+                "AND seat_num = 35",
+                (event_id,),
+            ).fetchone()
+            db.execute(
+                "UPDATE seats SET is_booked = 1 WHERE id = ?",
+                (booked_seat["id"],),
+            )
+            db.execute(
+                "INSERT INTO bookings "
+                "(ticket_code, event_id, seat_id, buyer_name, buyer_phone, price) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    "SHN-PLAN01",
+                    event_id,
+                    booked_seat["id"],
+                    "Test Buyer",
+                    "+992 90 000 00 00",
+                    150,
+                ),
+            )
+            db.execute(
+                "INSERT INTO seats (event_id, row_num, seat_num, is_booked) "
+                "VALUES (?, 19, 1, 0)",
+                (event_id,),
+            )
+
+            ensure_halls(db)
+
+            seat_counts = db.execute(
+                "SELECT row_num, COUNT(*) AS seat_count FROM seats "
+                "WHERE event_id = ? GROUP BY row_num ORDER BY row_num",
+                (event_id,),
+            ).fetchall()
+            self.assertEqual(
+                tuple(row["seat_count"] for row in seat_counts),
+                VENUE_LAYOUTS[DEFAULT_VENUE]["row_seat_counts"],
+            )
+            self.assertIsNotNone(
+                db.execute(
+                    "SELECT 1 FROM bookings WHERE seat_id = ?",
+                    (booked_seat["id"],),
+                ).fetchone()
+            )
+        finally:
+            db.close()
 
     def test_imported_event_can_be_edited_without_a_duration(self):
         token = self.login()
@@ -246,7 +366,7 @@ class AdminPanelTests(unittest.TestCase):
         catalog_html = self.client.get("/").get_data(as_text=True)
         self.assertIn(f'/static/{poster_image}', catalog_html)
         event_html = self.client.get(f"/event/{event_id}").get_data(as_text=True)
-        self.assertIn(f'/static/{poster_image}', event_html)
+        self.assertNotIn(f'/static/{poster_image}', event_html)
 
         edit_data = dict(event_data, poster_image="")
         response = self.client.post(
@@ -344,7 +464,7 @@ class AdminPanelTests(unittest.TestCase):
                     "SELECT COUNT(*) FROM seats WHERE event_id = ?",
                     (event_id,),
                 ).fetchone()[0],
-                400,
+                sum(VENUE_LAYOUTS[DEFAULT_VENUE]["row_seat_counts"]),
             )
             seat_id = db.execute(
                 "SELECT id FROM seats WHERE event_id = ? AND row_num = 1 "
@@ -538,7 +658,15 @@ class AdminPanelTests(unittest.TestCase):
                 expected_counts,
             )
             seat_prices = fetch_seats(db, event_id)
-            for row_num, expected_price in ((1, 400), (12, 400), (13, 300), (16, 300), (17, 200), (22, 200)):
+            for row_num, expected_price in (
+                (1, 400),
+                (4, 400),
+                (5, 300),
+                (12, 300),
+                (16, 300),
+                (17, 200),
+                (22, 200),
+            ):
                 self.assertEqual(
                     next(seat["price"] for seat in seat_prices if seat["row_num"] == row_num),
                     expected_price,

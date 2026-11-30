@@ -1,5 +1,4 @@
 import hmac
-import math
 import os
 import re
 import secrets
@@ -294,16 +293,28 @@ def dashboard():
 
     seat_maps = {}
     for event in events:
-        row_seat_counts = VENUE_LAYOUTS[event["venue"]]["row_seat_counts"]
+        layout = VENUE_LAYOUTS[event["venue"]]
+        row_seat_counts = layout["row_seat_counts"]
+        split_rows = layout.get("split_rows", 0)
         widest_row = max(row_seat_counts)
         seat_maps[event["id"]] = [
             {
                 "seats": [],
-                "left_count": (seat_count + 1) // 2,
-                "right_count": seat_count // 2,
+                "has_center_aisle": split_rows == 0 or row_index < split_rows,
+                "cross_aisle_before": split_rows > 0 and row_index == split_rows,
+                "left_count": (
+                    (seat_count + 1) // 2
+                    if split_rows == 0 or row_index < split_rows
+                    else seat_count
+                ),
+                "right_count": (
+                    seat_count // 2
+                    if split_rows == 0 or row_index < split_rows
+                    else 0
+                ),
                 "width_percent": round(seat_count / widest_row * 100, 2),
             }
-            for seat_count in row_seat_counts
+            for row_index, seat_count in enumerate(row_seat_counts)
         ]
     seats = db.execute(
         """
@@ -339,37 +350,6 @@ def dashboard():
             seat_data["row_num"],
         )
         seat_maps[seat["event_id"]][seat["row_num"] - 1]["seats"].append(seat_data)
-
-    # Match the curved rows and central aisle used by event-scene.js.
-    arc_center_z = -32
-    first_row_z = 3
-    row_depth = 1.15
-    seat_spacing = 0.9
-    aisle_width = 1.8
-    for rows in seat_maps.values():
-        for row_index, row in enumerate(rows):
-            radius = first_row_z - arc_center_z + row_index * row_depth
-            offsets = []
-            for seat_index in range(len(row["seats"])):
-                if seat_index < row["left_count"]:
-                    offset = -(
-                        aisle_width / 2
-                        + (row["left_count"] - seat_index - 0.5) * seat_spacing
-                    )
-                else:
-                    offset = (
-                        aisle_width / 2
-                        + (seat_index - row["left_count"] + 0.5) * seat_spacing
-                    )
-                offsets.append(offset)
-
-            depths = [
-                arc_center_z + radius * math.cos(offset / radius)
-                for offset in offsets
-            ]
-            row_center = sum(depths) / len(depths)
-            for seat, depth in zip(row["seats"], depths):
-                seat["curve_offset"] = round((depth - row_center) * 6, 1)
 
     edit_event = None
     edit_id_raw = request.args.get("edit_id")

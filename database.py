@@ -120,7 +120,56 @@ def seed_demo_data(db):
 
 def ensure_halls(db):
     for event in db.execute("SELECT id, venue FROM events").fetchall():
+        layout = VENUE_LAYOUTS[event["venue"]]
+        row_counts = layout["row_seat_counts"]
         insert_event_seats(db, event["id"], event["venue"], ignore_existing=True)
+
+        existing_seats = db.execute(
+            """
+            SELECT s.row_num, s.seat_num, s.is_booked, b.id AS booking_id
+            FROM seats AS s
+            LEFT JOIN bookings AS b ON b.seat_id = s.id
+            WHERE s.event_id = ?
+            """,
+            (event["id"],),
+        ).fetchall()
+        for seat in existing_seats:
+            row_num = seat["row_num"]
+            seat_num = seat["seat_num"]
+            is_valid = (
+                1 <= row_num <= len(row_counts)
+                and 1 <= seat_num <= row_counts[row_num - 1]
+            )
+            if not is_valid and (seat["is_booked"] or seat["booking_id"] is not None):
+                raise RuntimeError(
+                    f"Cannot apply venue layout for event {event['id']}: "
+                    f"booked seat row {row_num}, seat {seat_num} is outside the layout."
+                )
+
+        for row_num, seat_count in enumerate(row_counts, start=1):
+            db.execute(
+                """
+                DELETE FROM seats
+                WHERE event_id = ? AND row_num = ?
+                  AND (seat_num < 1 OR seat_num > ?)
+                  AND is_booked = 0
+                  AND NOT EXISTS (
+                      SELECT 1 FROM bookings WHERE bookings.seat_id = seats.id
+                  )
+                """,
+                (event["id"], row_num, seat_count),
+            )
+        db.execute(
+            """
+            DELETE FROM seats
+            WHERE event_id = ? AND (row_num < 1 OR row_num > ?)
+              AND is_booked = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM bookings WHERE bookings.seat_id = seats.id
+              )
+            """,
+            (event["id"], len(row_counts)),
+        )
 
 
 def insert_event_seats(db, event_id, venue, ignore_existing=False):

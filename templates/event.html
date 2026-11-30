@@ -22,10 +22,39 @@
     <main>
         <div class="layout">
             <section class="hall" id="hall" aria-label="3D-схема зала">
-                <div class="hint">Мышь — осмотр · ПКМ/два пальца — полёт · W A S D + Q E — движение · колесо — масштаб</div>
                 <div class="tooltip" id="tooltip" hidden></div>
                 <div class="toast" id="toast" role="status" hidden></div>
                 <div class="overlay" id="overlay">Загружаем 3D-зал…</div>
+                <nav class="view-toolbar" id="view-toolbar" aria-label="Ракурс зала">
+                    <button class="view-button is-active" type="button" data-camera-view="hall" aria-pressed="true">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+                        Выбрать по виду
+                    </button>
+                    <button class="view-button" type="button" data-camera-view="overview" aria-pressed="false">Зал</button>
+                    <button class="view-button" type="button" data-camera-view="top" aria-pressed="false">Сверху</button>
+                    <button class="view-button" type="button" data-camera-view="side" aria-pressed="false">Сбоку</button>
+                    <button class="view-button" type="button" data-camera-view="stage" aria-pressed="false">Со сцены</button>
+                </nav>
+                <div class="view-controls" aria-label="Управление камерой">
+                    <button type="button" id="fullscreen-toggle" aria-label="Полный экран" title="Полный экран">⛶</button>
+                    <button type="button" id="zoom-in" aria-label="Приблизить" title="Приблизить">+</button>
+                    <button type="button" id="zoom-out" aria-label="Отдалить" title="Отдалить">−</button>
+                    <button type="button" id="reset-view" aria-label="Сбросить вид" title="Сбросить вид">↻</button>
+                </div>
+                <div class="price-legend price-legend--hud" aria-label="Цвета и цены мест">
+                    <p aria-label="Задние, ряды {{ price_ranges.back }}: {{ event.price }} сомони">
+                        <i class="price-legend__swatch price-legend__swatch--back" aria-hidden="true"></i>
+                        <strong>{{ event.price }} сомони</strong>
+                    </p>
+                    <p aria-label="Средние, ряды {{ price_ranges.middle }}: {{ event.price_middle }} сомони">
+                        <i class="price-legend__swatch price-legend__swatch--middle" aria-hidden="true"></i>
+                        <strong>{{ event.price_middle }} сомони</strong>
+                    </p>
+                    <p aria-label="Элитные, ряды {{ price_ranges.front }}: {{ event.price_front }} сомони">
+                        <i class="price-legend__swatch price-legend__swatch--elite" aria-hidden="true"></i>
+                        <strong>{{ event.price_front }} сомони</strong>
+                    </p>
+                </div>
             </section>
 
             <aside class="panel" id="ticket-panel">
@@ -89,8 +118,7 @@
         "priceZonesColored": color_seats_by_price,
         "roomWidth": room_width,
         "stageWidth": stage_width,
-        "posterUrl": url_for('static', filename=event.poster_image) if event.poster_image
-            else (url_for('static', filename='images/concert.jpg') if event.category == 'Концерт' else none)
+        "splitRows": split_rows
     } | tojson }}</script>
     <script type="application/json" id="seats-data">{{ seats | tojson }}</script>
 

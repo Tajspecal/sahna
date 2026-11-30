@@ -10,7 +10,7 @@
     <style>
         :root {
             --bg: #10090a;
-            --card: #fff;
+            --card: #1b1012;
             --accent: #d6a45e;
             --text: #f1f5f9;
             --muted: #c5b5ad;
@@ -73,56 +73,81 @@
             text-transform: uppercase;
         }
         .featured { position: relative; width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 20px auto 24px; }
-        .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow: clip; transition: transform .7s ease-in-out; }
+        .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-color: #785b48 transparent; scrollbar-width: thin; }
         .feature-slide { position: relative; isolation: isolate; display: flex; flex: 0 0 calc((100% - 32px) / 3); min-width: 0; aspect-ratio: 5 / 7; overflow: hidden; border-radius: 22px; background: repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px); }
         .feature-slide-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #10090a; }
-        .date-calendar { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 28px; padding: 18px 22px; overflow: hidden; border-radius: 22px; background: #fff; color: #15191d; }
+        .date-calendar { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 28px; padding: 18px 22px; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(145deg, #241216, #1b1012); color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
         .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
-        .calendar-month { color: #66717e; font-size: 13px; font-weight: 700; text-transform: capitalize; }
+        .calendar-month { color: var(--muted); font-size: 13px; font-weight: 700; text-transform: capitalize; }
         .calendar-actions { display: flex; align-items: center; gap: 8px; }
-        .calendar-nav, .calendar-picker-label { position: relative; display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 50%; background: #f0f3f5; color: #39434e; font-size: 19px; cursor: pointer; }
-        .calendar-picker-label svg { width: 19px; height: 19px; fill: none; stroke: #42b974; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+        .calendar-nav, .calendar-picker-label { position: relative; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #291a1b; color: var(--text); font-size: 19px; cursor: pointer; }
+        .calendar-picker-label svg { width: 19px; height: 19px; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
         .calendar-picker-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
         .calendar-days { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #c9d0d5 transparent; }
-        .calendar-day { position: relative; display: flex; flex: 0 0 58px; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 12px; background: transparent; color: #252d35; cursor: pointer; }
+        .calendar-day { position: relative; display: flex; flex: 0 0 58px; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 12px; background: transparent; color: var(--text); cursor: pointer; }
         .calendar-day__number { font-size: 17px; font-weight: 700; }
-        .calendar-day__weekday { color: #96a0aa; font-size: 11px; text-transform: uppercase; }
-        .calendar-day.is-today .calendar-day__number, .calendar-day.is-today .calendar-day__weekday { color: #39a969; }
-        .calendar-day[aria-pressed="true"] { background: #eaf7ef; }
-        .calendar-day.has-events::after { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: #43b975; content: ""; }
-        .calendar-all { flex: 0 0 auto; align-self: stretch; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 12px; background: #f0f3f5; color: #39434e; font: 700 12px var(--sans); cursor: pointer; }
-        .calendar-all[aria-pressed="true"] { background: #eaf7ef; color: #23804c; }
+        .calendar-day__weekday { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+        .calendar-day.is-today .calendar-day__number, .calendar-day.is-today .calendar-day__weekday { color: var(--accent); }
+        .calendar-day[aria-pressed="true"] { background: rgba(214, 164, 94, .16); }
+        .calendar-day.has-events { background: #46241a; }
+        .calendar-day.has-events .calendar-day__number,
+        .calendar-day.has-events .calendar-day__weekday { color: #f3d9b3; }
+        .calendar-day.has-events[aria-pressed="true"] { background: var(--accent); }
+        .calendar-day.has-events[aria-pressed="true"] .calendar-day__number,
+        .calendar-day.has-events[aria-pressed="true"] .calendar-day__weekday { color: #21130b; }
+        .calendar-day.has-events::after { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); content: ""; }
+        .calendar-day.has-events[aria-pressed="true"]::after { background: #21130b; }
+        .calendar-all { flex: 0 0 auto; align-self: stretch; margin-right: 6px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #291a1b; color: var(--text); font: 700 12px var(--sans); cursor: pointer; }
+        .calendar-all[aria-pressed="true"] { background: var(--accent); color: #21130b; }
+        .event-shelves { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 30px; }
+        .event-shelf + .event-shelf { margin-top: 26px; }
+        .event-shelf__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .event-shelf__heading h2 { color: #fff; font: 700 24px/1.2 var(--sans); }
+        .event-shelf__track { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 12px; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: #785b48 transparent; }
+        .shelf-card { display: flex; flex: 0 0 clamp(145px, 15vw, 185px); min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 6px 20px rgba(0, 0, 0, .24); scroll-snap-align: start; transition: transform .18s, box-shadow .18s, border-color .18s; }
+        .shelf-card:hover { transform: translateY(-3px); border-color: rgba(214, 164, 94, .55); box-shadow: 0 12px 26px rgba(0, 0, 0, .36); }
+        .shelf-card__poster { position: relative; aspect-ratio: 5 / 7; overflow: hidden; background: #260a10; }
+        .shelf-card__poster .poster-photo { z-index: 0; object-fit: cover; }
+        .shelf-card__placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: var(--accent); font: 700 24px var(--serif); letter-spacing: .16em; }
+        .shelf-card__age { position: absolute; z-index: 1; bottom: 8px; left: 8px; padding: 4px 6px; border: 1px solid rgba(214, 164, 94, .6); border-radius: 7px; background: rgba(16, 9, 10, .78); color: #f3d9b3; font-size: 10px; font-weight: 800; }
+        .shelf-card__body { display: grid; gap: 5px; padding: 10px 11px 12px; }
+        .shelf-card__body h3 { display: -webkit-box; min-height: 34px; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 800; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .shelf-card__date { color: var(--muted); font-size: 10px; line-height: 1.35; }
+        .shelf-card__price { color: var(--accent); font-size: 11px; font-weight: 800; }
         main { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto; }
         .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 0 20px; }
         h1 { font: 700 clamp(29px, 3vw, 36px)/1.1 var(--serif); }
         .toolbar::before { width: 5px; height: 36px; border-radius: 999px; background: var(--accent); content: ""; }
         .toolbar h1 { margin-right: auto; }
-        .filter-toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(23, 25, 28, .16); border-radius: 12px; background: #fff; color: #17191c; font: 700 14px var(--sans); cursor: pointer; transition: background .2s, border-color .2s; }
-        .filter-toggle:hover, .filter-toggle[aria-expanded="true"] { border-color: #1b925c; background: #f1faf5; }
+        .filter-toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: #1b1012; color: var(--text); font: 700 14px var(--sans); cursor: pointer; transition: background .2s, border-color .2s; }
+        .filter-toggle:hover, .filter-toggle[aria-expanded="true"] { border-color: rgba(214, 164, 94, .65); background: #241216; }
         .filter-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
-        .filter-count { display: grid; min-width: 23px; height: 23px; place-items: center; padding: 0 5px; border-radius: 999px; background: #e8f4ec; color: #167747; font-size: 11px; }
-        .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: -3px 0 22px; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgba(20, 25, 30, .06); }
+        .filter-count { display: grid; min-width: 23px; height: 23px; place-items: center; padding: 0 5px; border-radius: 999px; background: rgba(214, 164, 94, .16); color: var(--accent); font-size: 11px; }
+        .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: -3px 0 22px; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #1b1012; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
         .filters[hidden] { display: none; }
-        .filter-field { display: grid; flex: 1 1 220px; gap: 6px; color: #505761; font-size: 12px; font-weight: 700; }
-        .filter-field select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid rgba(23, 25, 28, .16); border-radius: 10px; background: #fff; color: #17191c; font: 500 14px var(--sans); }
-        .filter-field option { background: #fff; color: #17191c; }
-        .filter-field select:focus-visible, .filter-toggle:focus-visible, .filter-reset:focus-visible { outline: 3px solid rgba(27, 146, 92, .35); outline-offset: 2px; }
-        .filter-reset { min-height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: #edf0f2; color: #343a40; font: 700 13px var(--sans); cursor: pointer; }
+        .filter-field { display: grid; flex: 1 1 220px; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
+        .filter-field select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #120a0c; color: var(--text); font: 500 14px var(--sans); }
+        .filter-field option { background: #1b1012; color: var(--text); }
+        .filter-field select:focus-visible, .filter-toggle:focus-visible, .filter-reset:focus-visible { outline: 3px solid rgba(214, 164, 94, .42); outline-offset: 2px; }
+        .filter-reset { min-height: 42px; padding: 0 14px; border: 1px solid rgba(214, 164, 94, .45); border-radius: 10px; background: rgba(214, 164, 94, .12); color: var(--accent); font: 700 13px var(--sans); cursor: pointer; }
         .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 42px; }
         .card {
+            position: relative;
             display: flex;
             min-width: 0;
             flex-direction: column;
             overflow: hidden;
-            border: 1px solid rgba(23, 25, 28, .08);
+            border: 1px solid var(--line);
             border-radius: 24px;
             background: var(--card);
-            box-shadow: 0 7px 22px rgba(21, 26, 32, .07);
-            transition: transform .2s, box-shadow .2s;
+            box-shadow: 0 7px 22px rgba(0, 0, 0, .24);
+            transition: transform .2s, box-shadow .2s, border-color .2s;
         }
-        .card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(21, 26, 32, .14); }
+        .card:hover { transform: translateY(-3px); border-color: rgba(214, 164, 94, .55); box-shadow: 0 16px 34px rgba(0, 0, 0, .38); }
+        .event-card__details-link { position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+        .event-card__details-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
         .event-card[hidden] { display: none; }
-        .poster { position: relative; isolation: isolate; aspect-ratio: 5 / 7; min-height: 0; overflow: hidden; border-radius: 24px; background: #260a10; }
+        .poster { position: relative; isolation: isolate; aspect-ratio: 5 / 7; min-height: 0; overflow: hidden; border-radius: 23px 23px 0 0; background: #260a10; }
         .poster-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
         .poster--curtain {
             background:
@@ -131,31 +156,26 @@
                 repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px);
         }
         .poster::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(8, 5, 6, .08), transparent 58%, rgba(8, 5, 6, .5)); content: ""; }
-        .age-badge { position: absolute; z-index: 1; bottom: 14px; left: 14px; min-width: 46px; padding: 7px 9px; border: 1px solid rgba(255, 255, 255, .72); border-radius: 12px; background: rgba(0, 0, 0, .24); color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
+        .age-badge { position: absolute; z-index: 1; bottom: 14px; left: 14px; min-width: 46px; padding: 7px 9px; border: 1px solid rgba(214, 164, 94, .6); border-radius: 12px; background: rgba(16, 9, 10, .78); color: #f3d9b3; font-size: 13px; font-weight: 800; text-align: center; pointer-events: none; }
         .card-body { display: flex; flex: 1; flex-direction: column; padding: 16px 18px 18px; }
-        .card h2 { margin-bottom: 8px; color: #101214; font: 700 clamp(17px, 1.6vw, 22px)/1.2 var(--sans); }
-        .meta { color: #626a75; font-size: 12px; line-height: 1.4; }
+        .card h2 { margin-bottom: 8px; color: var(--text); font: 700 clamp(17px, 1.6vw, 22px)/1.2 var(--sans); }
+        .meta { color: var(--muted); font-size: 12px; line-height: 1.4; }
         .meta + .meta { margin-top: 3px; }
-        .card-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 14px; }
-        .price { color: #101214; font-size: 19px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
-        .price small { color: #626a75; font-size: 11px; font-weight: 600; }
-        .free { display: block; margin-top: 3px; color: #17804d; font-size: 10px; font-weight: 700; }
-        .free--none { color: #626a75; }
-        .button { display: inline-block; padding: 9px 12px; border-radius: 10px; background: #15191d; color: #fff; font-size: 12px; font-weight: 800; text-align: center; white-space: nowrap; }
-        .button:hover { filter: brightness(1.1); }
-        .button--disabled { background: #e3e6e9; color: #5b6168; }
-        .empty { margin-bottom: 56px; padding: 44px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: center; }
+        .card-footer { display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; margin-top: auto; padding-top: 14px; }
+        .price { color: var(--accent); font-size: 19px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+        .price small { color: var(--muted); font-size: 11px; font-weight: 600; }
+        .empty { margin-bottom: 56px; padding: 44px 20px; border: 1px dashed var(--line); border-radius: 16px; background: #1b1012; color: var(--muted); text-align: center; }
         .filter-empty[hidden] { display: none; }
-        .site-footer { margin-top: auto; border-top: 1px solid #e3e6e9; padding: 38px clamp(28px, 5vw, 72px) 18px; background: #fff; color: #29313b; }
+        .site-footer { margin-top: auto; border-top: 1px solid var(--line); padding: 38px clamp(28px, 5vw, 72px) 18px; background: #120a0c; color: var(--text); }
         .footer-grid { display: grid; width: min(1420px, 100%); grid-template-columns: 1.2fr 1fr 1fr; gap: clamp(24px, 5vw, 72px); margin: 0 auto; }
-        .footer-brand h2, .footer-column h2 { margin-bottom: 14px; color: #596575; font-size: 15px; font-weight: 600; }
-        .footer-brand strong { display: block; margin-bottom: 8px; color: #15191d; font: 700 27px/1 var(--serif); letter-spacing: .12em; }
-        .footer-brand p { max-width: 310px; color: #626a75; font-size: 14px; }
+        .footer-brand h2, .footer-column h2 { margin-bottom: 14px; color: var(--accent); font-size: 15px; font-weight: 600; }
+        .footer-brand strong { display: block; margin-bottom: 8px; color: var(--accent); font: 700 27px/1 var(--serif); letter-spacing: .12em; }
+        .footer-brand p { max-width: 310px; color: var(--muted); font-size: 14px; }
         .footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-        .footer-column h2 { margin-bottom: 0; color: #29313b; }
-        .footer-column a { color: #46505d; font-size: 14px; }
-        .footer-column a:hover { color: #111820; text-decoration: underline; }
-        .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid #e5e8eb; color: #68717d; font-size: 12px; }
+        .footer-column h2 { margin-bottom: 0; color: var(--accent); }
+        .footer-column a { color: var(--muted); font-size: 14px; }
+        .footer-column a:hover { color: var(--accent); text-decoration: underline; }
+        .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
         @media (min-width: 1201px) {
             .feature-slide { flex-basis: calc((100% - 48px) / 4); }
         }
@@ -167,12 +187,14 @@
             .meta { font-size: 10px; }
             .card-footer { align-items: stretch; flex-direction: column; gap: 8px; }
             .price { font-size: 17px; }
-            .button { font-size: 11px; padding: 8px; }
-            .free { font-size: 9px; }
         }
         @media (max-width: 620px) {
             .featured { margin-top: 14px; }
             .feature-slide { flex-basis: calc((100% - 16px) / 2); }
+            .event-shelves { margin-bottom: 24px; }
+            .event-shelf__heading h2 { font-size: 20px; }
+            .event-shelf__track { gap: 10px; }
+            .shelf-card { flex-basis: 145px; }
             .date-calendar { border-radius: 18px; padding: 12px; }
             .calendar-day { flex-basis: 48px; }
             .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -196,6 +218,27 @@
         }
     </style>
 </head>
+{% macro shelf_card(event) %}
+<a class="shelf-card" href="{{ url_for('main.event_detail_page', event_id=event.id) }}">
+    <div class="shelf-card__poster {{ 'poster--curtain' if not event.poster_image else '' }}">
+        {% if event.poster_image %}
+        <img class="poster-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
+        {% else %}
+        <span class="shelf-card__placeholder">SAHNA</span>
+        {% endif %}
+        {% if event.age_limit is not none %}
+        <span class="shelf-card__age">{{ event.age_limit }}+</span>
+        {% endif %}
+    </div>
+    <div class="shelf-card__body">
+        <h3>{{ event.title }}</h3>
+        <p class="shelf-card__date">{{ event.event_date | ru_date }}</p>
+        <p class="shelf-card__price">
+            {% if event.price == 0 %}Бесплатно{% else %}от {{ event.price }} сомони{% endif %}
+        </p>
+    </div>
+</a>
+{% endmacro %}
 <body>
     <header class="hero">
         <div class="stage">
@@ -209,9 +252,9 @@
     <section class="featured" aria-label="Рекомендуемые мероприятия">
         <div class="featured-track" id="featured-track">
             {% for event in display_events if event.poster_image %}
-            <article class="feature-slide" data-feature-slide>
+            <a class="feature-slide" data-feature-slide href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии: {{ event.title }}">
                 <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="eager">
-            </article>
+            </a>
             {% endfor %}
         </div>
     </section>
@@ -236,6 +279,42 @@
             </div>
         </section>
         {% endif %}
+
+        {% if popular_events or movie_events or concert_events %}
+        <section class="event-shelves" aria-label="Подборки мероприятий">
+            {% if popular_events %}
+            <section class="event-shelf" aria-labelledby="popular-events-title">
+                <div class="event-shelf__heading">
+                    <h2 id="popular-events-title">Популярное</h2>
+                </div>
+                <div class="event-shelf__track" id="popular-events">
+                    {% for event in popular_events %}{{ shelf_card(event) }}{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+            {% if movie_events %}
+            <section class="event-shelf" aria-labelledby="movie-events-title">
+                <div class="event-shelf__heading">
+                    <h2 id="movie-events-title">Фильмы</h2>
+                </div>
+                <div class="event-shelf__track" id="movie-events">
+                    {% for event in movie_events %}{{ shelf_card(event) }}{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+            {% if concert_events %}
+            <section class="event-shelf" aria-labelledby="concert-events-title">
+                <div class="event-shelf__heading">
+                    <h2 id="concert-events-title">Концерты</h2>
+                </div>
+                <div class="event-shelf__track" id="concert-events">
+                    {% for event in concert_events %}{{ shelf_card(event) }}{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+        </section>
+        {% endif %}
+
         <div class="toolbar">
             <h1>Каталог мероприятий</h1>
             <button class="filter-toggle" id="filter-toggle" type="button"
@@ -272,6 +351,7 @@
         <div class="grid" id="event-grid">
             {% for event in display_events %}
             <article class="card event-card" data-category="{{ event.category }}" data-venue="{{ event.venue }}" data-date="{{ event.event_date[:10] }}">
+                <a class="event-card__details-link" href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии: {{ event.title }}"></a>
                 <div class="poster {{ 'poster--curtain' if not event.poster_image else '' }}">
                     {% if event.poster_image %}
                     <img class="poster-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
@@ -283,23 +363,11 @@
                 <div class="card-body">
                     <h2>{{ event.title }}</h2>
                     <p class="meta">🗓 {{ event.event_date | ru_date }}</p>
-                    <p class="meta">📍 {{ event.venue }}</p>
                     <div class="card-footer">
-                        <div>
-                            {% if event.price == 0 %}
-                            <div class="price">Бесплатно</div>
-                            {% else %}
-                            <div class="price">от {{ event.price }} <small>сомони</small></div>
-                            {% endif %}
-                            {% if event.is_ticketon %}
-                            <span class="free free--none">Афиша Ticketon</span>
-                            {% endif %}
-                            <span class="free {{ 'free--none' if event.free_seats == 0 }}">{{ event.free_seats | free_seats_label }}</span>
-                        </div>
-                        {% if event.free_seats %}
-                        <a class="button" href="{{ url_for('main.event_page', event_id=event.id) }}">Выбрать место</a>
+                        {% if event.price == 0 %}
+                        <div class="price">Бесплатно</div>
                         {% else %}
-                        <a class="button button--disabled" href="{{ url_for('main.event_page', event_id=event.id) }}">Посмотреть зал</a>
+                        <div class="price">от {{ event.price }} <small>сомони</small></div>
                         {% endif %}
                     </div>
                 </div>
@@ -350,37 +418,54 @@
             const featuredTrack = document.getElementById("featured-track");
             if (featuredTrack) {
                 const featuredSlides = Array.from(featuredTrack.querySelectorAll("[data-feature-slide]"));
-                if (featuredSlides.length > 0) {
-                    const slideWidth = featuredSlides[0].getBoundingClientRect().width;
-                    const gap = parseFloat(getComputedStyle(featuredTrack).columnGap) || 0;
-                    const slideStep = slideWidth + gap;
-                    const requiredWidth = (featuredSlides.length - 1) * slideStep + featuredTrack.clientWidth;
-                    const trackLeft = featuredTrack.getBoundingClientRect().left;
-
-                    while (
-                        featuredTrack.lastElementChild.getBoundingClientRect().right - trackLeft < requiredWidth
-                    ) {
-                        featuredSlides.forEach((slide) => {
-                            const clone = slide.cloneNode(true);
-                            clone.setAttribute("aria-hidden", "true");
-                            featuredTrack.appendChild(clone);
-                        });
-                    }
-
-                    if (featuredSlides.length > 1) {
-                        const slideCount = featuredSlides.length;
-                        let slideIndex = 0;
-                        let direction = 1;
-                        window.setInterval(() => {
-                            if (slideIndex === slideCount - 1) direction = -1;
-                            else if (slideIndex === 0) direction = 1;
-                            slideIndex += direction;
-
-                            const currentSlideWidth = featuredSlides[0].getBoundingClientRect().width;
-                            featuredTrack.style.transform =
-                                `translateX(-${slideIndex * (currentSlideWidth + gap)}px)`;
+                if (featuredSlides.length > 1) {
+                    let autoplayTimer;
+                    let resumeTimer;
+                    let animationFrame = 0;
+                    const pauseAutoplay = () => {
+                        window.clearInterval(autoplayTimer);
+                        window.clearTimeout(resumeTimer);
+                        window.cancelAnimationFrame(animationFrame);
+                        animationFrame = 0;
+                    };
+                    const animateScrollTo = (target) => {
+                        const start = featuredTrack.scrollLeft;
+                        const distance = target - start;
+                        const startedAt = performance.now();
+                        const animate = (now) => {
+                            const progress = Math.min((now - startedAt) / 800, 1);
+                            const eased = progress < 0.5
+                                ? 4 * progress ** 3
+                                : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+                            featuredTrack.scrollLeft = start + distance * eased;
+                            if (progress < 1) {
+                                animationFrame = window.requestAnimationFrame(animate);
+                            } else {
+                                animationFrame = 0;
+                            }
+                        };
+                        animationFrame = window.requestAnimationFrame(animate);
+                    };
+                    const startAutoplay = () => {
+                        pauseAutoplay();
+                        autoplayTimer = window.setInterval(() => {
+                            const gap = parseFloat(getComputedStyle(featuredTrack).columnGap) || 0;
+                            const slideStep = featuredSlides[0].getBoundingClientRect().width + gap;
+                            const maxScroll = featuredTrack.scrollWidth - featuredTrack.clientWidth;
+                            const atEnd = maxScroll - featuredTrack.scrollLeft <= 2;
+                            const target = atEnd ? 0 : Math.min(maxScroll, featuredTrack.scrollLeft + slideStep);
+                            animateScrollTo(target);
                         }, 4000);
-                    }
+                    };
+
+                    featuredTrack.addEventListener("pointerdown", pauseAutoplay);
+                    featuredTrack.addEventListener("pointerup", startAutoplay);
+                    featuredTrack.addEventListener("pointercancel", startAutoplay);
+                    featuredTrack.addEventListener("wheel", () => {
+                        pauseAutoplay();
+                        resumeTimer = window.setTimeout(startAutoplay, 1200);
+                    }, { passive: true });
+                    startAutoplay();
                 }
             }
 

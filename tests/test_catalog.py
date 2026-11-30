@@ -31,18 +31,52 @@ class TicketonCatalogTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
         html = response.get_data(as_text=True)
+        catalog_html = html.split('id="event-grid"', 1)[1]
+        featured_html = html.split(
+            '<div class="featured-track" id="featured-track">', 1
+        )[1].split("</div>", 1)[0]
+        db = connect_db(self.app.config["DATABASE_PATH"])
+        try:
+            poster_count = db.execute(
+                "SELECT COUNT(*) FROM events WHERE poster_image IS NOT NULL AND poster_image != ''"
+            ).fetchone()[0]
+        finally:
+            db.close()
         self.assertEqual(html.count('class="card event-card"'), 19)
-        self.assertEqual(html.count("Афиша Ticketon"), 16)
-        self.assertEqual(html.count('href="/event/'), 19)
-        self.assertEqual(html.count(">Выбрать место</a>"), 19)
+        self.assertEqual(featured_html.count("data-feature-slide"), poster_count)
+        self.assertEqual(catalog_html.count('href="/events/'), 19)
+        self.assertNotIn('href="/event/', catalog_html)
+        self.assertNotIn("Выбрать место", catalog_html)
+        self.assertNotIn("Посмотреть зал", catalog_html)
+        self.assertNotIn("Афиша Ticketon", catalog_html)
+        self.assertNotIn("📍", catalog_html)
+        self.assertNotIn('class="free', catalog_html)
+        self.assertIn('class="meta">🗓 ', catalog_html)
+        self.assertIn('class="price">', catalog_html)
         self.assertIn("The Cat in the Hat", html)
+        self.assertIn('id="popular-events"', html)
+        self.assertIn('id="movie-events"', html)
+        self.assertIn('id="concert-events"', html)
+        self.assertNotIn('id="recommended-events"', html)
+        self.assertIn("Популярное", html)
+        self.assertIn("Фильмы", html)
+        self.assertIn("Концерты", html)
+        self.assertNotIn("Смотреть все", html)
+        self.assertLess(
+            html.index('class="featured"'),
+            html.index('class="date-calendar"'),
+        )
+        self.assertLess(
+            html.index('class="date-calendar"'),
+            html.index('class="event-shelves"'),
+        )
 
         positions = [
-            html.index("National Museum of Tajikistan"),
-            html.index("Contact Zoo Dushanbe"),
-            html.index("NAQSH ART PARTY"),
-            html.index("Anna Egoyan in Dushanbe"),
-            html.index("TARONA MUSIC AWARD 2026"),
+            catalog_html.index("National Museum of Tajikistan"),
+            catalog_html.index("Contact Zoo Dushanbe"),
+            catalog_html.index("NAQSH ART PARTY"),
+            catalog_html.index("Anna Egoyan in Dushanbe"),
+            catalog_html.index("TARONA MUSIC AWARD 2026"),
         ]
         self.assertEqual(positions, sorted(positions))
 
@@ -97,6 +131,30 @@ class TicketonCatalogTests(unittest.TestCase):
         ticket_response = self.client.get(response.headers["Location"])
         self.assertEqual(ticket_response.status_code, 200)
         self.assertIn("The Cat in the Hat", ticket_response.get_data(as_text=True))
+
+    def test_event_card_opens_details_before_seat_selection(self):
+        db = connect_db(self.app.config["DATABASE_PATH"])
+        try:
+            event = db.execute(
+                "SELECT id, title, poster_image FROM events WHERE poster_image = ?",
+                ("uploads/posters/ticketon_cat_in_the_hat.jpg",),
+            ).fetchone()
+        finally:
+            db.close()
+
+        self.assertIsNotNone(event)
+        event_id = event["id"]
+        catalog_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn(f'href="/events/{event_id}"', catalog_html)
+
+        response = self.client.get(f"/events/{event_id}")
+        self.assertEqual(response.status_code, 200)
+        detail_html = response.get_data(as_text=True)
+        self.assertIn(f"<h1 id=\"event-title\">{event['title']}</h1>", detail_html)
+        self.assertIn(f'/static/{event["poster_image"]}', detail_html)
+        self.assertIn("О мероприятии", detail_html)
+        self.assertIn(f'href="/event/{event_id}"', detail_html)
+        self.assertEqual(detail_html.count(">Выбрать место</a>"), 1)
 
     def test_ticketon_import_is_idempotent(self):
         init_db(self.app.config["DATABASE_PATH"])

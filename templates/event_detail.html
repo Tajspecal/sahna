@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ event.title }} — SAHNA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/event-detail.css') }}">
+</head>
+<body>
+    <header class="detail-header">
+        <a class="detail-logo" href="{{ url_for('main.index') }}">SAHNA</a>
+        <a class="detail-back" href="{{ url_for('main.index') }}">← Все мероприятия</a>
+    </header>
+
+    <main class="detail-main">
+        <nav class="breadcrumbs" aria-label="Навигационная цепочка">
+            <a href="{{ url_for('main.index') }}">Главная</a>
+            <span aria-hidden="true">·</span>
+            <span>{{ event.category }}</span>
+            <span aria-hidden="true">·</span>
+            <span aria-current="page">{{ event.title }}</span>
+        </nav>
+
+        <section class="event-overview" aria-labelledby="event-title">
+            <div class="event-poster {{ 'event-poster--placeholder' if not event.poster_image else '' }}">
+                {% if event.poster_image %}
+                <img src="{{ url_for('static', filename=event.poster_image) }}" alt="Афиша мероприятия «{{ event.title }}»">
+                {% else %}
+                <span>SAHNA</span>
+                {% endif %}
+                {% if event.age_limit is not none %}
+                <span class="age-badge">{{ event.age_limit }}+</span>
+                {% endif %}
+            </div>
+
+            <div class="event-overview__content">
+                <p class="event-category">{{ event.category }}</p>
+                <h1 id="event-title">{{ event.title }}</h1>
+                <div class="event-facts">
+                    <div>
+                        <span>Продолжительность</span>
+                        <strong>
+                            {% if event.duration_minutes %}
+                            {{ event.duration_minutes | duration_label }}
+                            {% else %}
+                            Не указана
+                            {% endif %}
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Возрастное ограничение</span>
+                        <strong>
+                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Не указано{% endif %}
+                        </strong>
+                    </div>
+                </div>
+
+                <div class="price-callout">
+                    <span>
+                        {% if event.price == 0 %}Бесплатно{% else %}Билеты от {{ event.price }} сомони{% endif %}
+                    </span>
+                    <a class="primary-button" href="{{ url_for('main.event_page', event_id=event.id) }}">Выбрать место</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="event-schedule" aria-label="Дата и место проведения">
+            <div class="schedule-heading">
+                <h2>{{ event.event_date | ru_date }}</h2>
+                <span aria-hidden="true">⌃</span>
+            </div>
+            <div class="schedule-row">
+                <div class="schedule-venue">
+                    <strong>{{ event.venue }}</strong>
+                    <span>{{ event.category }}</span>
+                </div>
+                <div class="schedule-time">
+                    <span>Начало</span>
+                    <time datetime="{{ event.event_date | replace(' ', 'T') }}">{{ event.event_date.split(' ')[1] }}</time>
+                </div>
+                <div class="schedule-price">
+                    {% if event.price == 0 %}Бесплатно{% else %}от {{ event.price }} сомони{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="event-about" aria-labelledby="event-about-title">
+            <h2 id="event-about-title">О мероприятии</h2>
+            <p>«{{ event.title }}» — мероприятие категории «{{ event.category }}».</p>
+            <p>Дата, место проведения и стоимость билетов указаны выше. Для оформления билета перейдите к выбору места.</p>
+        </section>
+    </main>
+
+    <footer class="detail-footer">
+        <a href="{{ url_for('main.index') }}">SAHNA · Мероприятия и билеты</a>
+    </footer>
+</body>
+</html>

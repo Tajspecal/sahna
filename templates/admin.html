@@ -101,7 +101,7 @@
                             <p class="eyebrow">Стоимость билетов</p>
                             <h2 id="price-section-title">Тарифы по рядам</h2>
                         </div>
-                        <p>Задайте цены вручную: задние ≤ средние ≤ передние.</p>
+                        <p>Задайте цены вручную: задние ≤ средние ≤ элитные.</p>
                     </div>
                     <div class="price-grid">
                         <label>
@@ -121,7 +121,7 @@
                             </span>
                         </label>
                         <label>
-                            Передние ряды <span class="price-range" id="price-range-front">{{ venue_price_ranges[form_venue]["front"] }}</span>
+                            Элитный тариф <span class="price-range" id="price-range-front">{{ venue_price_ranges[form_venue]["front"] }}</span>
                             <span class="price-input">
                                 <input name="price_front" type="number" min="0" step="1" required
                                        value="{{ edit_event.price_front if edit_event else '' }}">
@@ -156,7 +156,7 @@
                         <p>{{ event.event_date | ru_date }} · от {{ event.price }} сомони</p>
                         <p>Задние ({{ venue_price_ranges[event.venue]["back"] }}): {{ event.price }} ·
                            средние ({{ venue_price_ranges[event.venue]["middle"] }}): {{ event.price_middle }} ·
-                           передние ({{ venue_price_ranges[event.venue]["front"] }}): {{ event.price_front }} сомони</p>
+                           элитные ({{ venue_price_ranges[event.venue]["front"] }}): {{ event.price_front }} сомони</p>
                         <p>{{ event.duration_minutes | duration_label }} ·
                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}</p>
                         <p class="muted">Свободно: {{ event.free_seats }} · Занято: {{ event.booked_seats }}</p>
@@ -175,19 +175,18 @@
                             <div class="stage-indicator">СЦЕНА</div>
                             <div class="seat-map">
                                 {% for row in seat_maps[event.id] %}
-                                <div class="seat-map-row">
+                                <div class="seat-map-row{% if row.cross_aisle_before %} seat-map-row--cross-aisle{% endif %}">
                                     <span class="seat-row-number">{{ loop.index }}</span>
-                                    <div class="seat-map-cells"
+                                    <div class="seat-map-cells{% if not row.has_center_aisle %} seat-map-cells--continuous{% endif %}"
                                          style="--left-seat-count: {{ row.left_count }}; --right-seat-count: {{ row.right_count }}; --row-width: {{ row.width_percent }}%">
                                         {% for seat in row.seats %}
                                         <span
                                             class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}{% if not seat.is_booked %} seat-cell--price-colored seat-cell--price-{{ seat.price_tier }}{% endif %}"
-                                            style="--seat-curve: {{ seat.curve_offset }}px"
                                             role="img"
                                             aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}"
                                             title="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}">
                                         </span>
-                                        {% if loop.index == row.left_count %}
+                                        {% if row.has_center_aisle and loop.index == row.left_count %}
                                         <span class="seat-map-aisle" aria-hidden="true"></span>
                                         {% endif %}
                                         {% endfor %}
@@ -198,7 +197,7 @@
                             <div class="seat-map-legend">
                                 <span><i class="seat-cell--price-back"></i>Задние</span>
                                 <span><i class="seat-cell--price-middle"></i>Средние</span>
-                                <span><i class="seat-cell--price-front"></i>Передние</span>
+                                <span><i class="seat-cell--price-front"></i>Элитные (1–4)</span>
                                 <span><i class="seat-cell--free"></i>Свободно</span>
                                 <span><i class="seat-cell--booked"></i>Занято</span>
                             </div>
