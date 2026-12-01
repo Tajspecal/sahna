@@ -74,10 +74,7 @@
                 <div class="error" role="alert">{{ error }}</div>
                 {% endif %}
 
-                <div class="choice" aria-live="polite">
-                    <div><span>Ряд</span><strong id="sel-row">—</strong></div>
-                    <div><span>Место</span><strong id="sel-seat">—</strong></div>
-                </div>
+                <div class="selected-seats" id="selected-seats" aria-live="polite"></div>
                 <p class="choice-note" id="choice-note">
                     {% if seats | selectattr('is_booked', 'equalto', 0) | list %}
                     Нажмите на свободное кресло в зале.
@@ -85,16 +82,16 @@
                     Все места на это мероприятие заняты.
                     {% endif %}
                 </p>
-                <button type="button" class="seat-exit" id="seat-exit" hidden>Выйти из кресла</button>
+                <button type="button" class="seat-exit" id="seat-exit" hidden>Очистить выбор</button>
 
                 <div class="total">
-                    <span>Цена выбранного места</span>
-                    <strong id="ticket-price">от {{ event.price }} сомони</strong>
+                    <span>Итого</span>
+                    <strong id="ticket-price">0 сомони</strong>
                 </div>
 
                 <div id="booking-fields" hidden>
-                    <form method="post" action="{{ url_for('main.event_page', event_id=event.id) }}" id="booking-form">
-                        <input type="hidden" name="seat_id" id="seat-id">
+                    <form id="booking-form">
+                        <input type="hidden" name="seat_ids" id="seat-ids">
 
                         <label for="buyer-name">Ваше имя</label>
                         <input type="text" id="buyer-name" name="buyer_name" value="{{ form.name }}"
@@ -104,10 +101,38 @@
                         <input type="tel" id="buyer-phone" name="buyer_phone" value="{{ form.phone }}"
                                maxlength="25" autocomplete="tel" inputmode="tel" placeholder="+992 90 123 45 67" required>
 
-                        <button type="submit" class="buy" id="buy-button" disabled>Купить билет</button>
+                        <label for="buyer-email">Электронная почта (Email)</label>
+                        <input type="email" id="buyer-email" name="buyer_email"
+                               maxlength="254" autocomplete="email" placeholder="name@example.com" required>
+
+                        <button type="submit" class="buy" id="buy-button" disabled>Купить билет(ы)</button>
                     </form>
                 </div>
             </aside>
+
+            <div class="payment-modal" id="payment-modal" hidden>
+                <div class="payment-card" role="dialog" aria-modal="true" aria-labelledby="payment-title">
+                    <button type="button" class="payment-close" id="payment-close" aria-label="Закрыть">×</button>
+                    <div class="payment-provider">Корти Милли · Alif · DC</div>
+                    <h2 id="payment-title">Тестовая оплата</h2>
+                    <p class="payment-event" id="payment-event"></p>
+                    <div class="test-card-fields">
+                        <label>Номер карты
+                            <input type="text" id="test-card-number" autocomplete="cc-number" value="8600 0000 0000 0000">
+                        </label>
+                        <label>Срок
+                            <input type="text" id="test-card-expiry" autocomplete="cc-exp" value="12/30">
+                        </label>
+                        <label>CVV
+                            <input type="password" id="test-card-cvv" autocomplete="cc-csc" value="123">
+                        </label>
+                    </div>
+                    <button type="button" class="payment-fill" id="payment-fill">Заполнить тестовой картой</button>
+                    <button type="button" class="payment-pay" id="payment-pay">Оплатить</button>
+                    <p class="payment-status" id="payment-status" role="status"></p>
+                    <div class="paid-tickets" id="paid-tickets"></div>
+                </div>
+            </div>
         </div>
     </main>
 

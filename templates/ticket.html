@@ -112,6 +112,7 @@
         }
         .stub-seat { font-size: 18px; font-weight: 800; }
         .stub-note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+        .ticket-qr { width: 180px; height: 180px; margin: 10px 0; background: white; border-radius: 10px; }
 
         .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
         .button {
@@ -156,7 +157,7 @@
 </head>
 <body>
     <a class="logo" href="{{ url_for('main.index') }}">SAHNA</a>
-    <p class="success">✓ Место забронировано. Сохраните этот билет.</p>
+    <p class="success">✓ Место оплачено. Сохраните этот билет.</p>
 
     <main class="pass">
         <section class="main">
@@ -182,8 +183,9 @@
         <div class="tear" aria-hidden="true"></div>
 
         <aside class="stub">
-            <span class="stub-label">Код брони</span>
+            <span class="stub-label">Код билета</span>
             <strong class="code">{{ ticket.ticket_code }}</strong>
+            <img class="ticket-qr" src="{{ url_for('main.ticket_qr', ticket_uuid=ticket.ticket_uuid) }}" alt="QR-код билета">
             <span class="stub-seat">Ряд {{ ticket.row_num }} · Место {{ ticket.seat_num }}</span>
             <p class="stub-note">Назовите или покажите этот код на входе в зал.</p>
         </aside>

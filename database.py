@@ -2,8 +2,9 @@ import json
 import secrets
 import sqlite3
 from contextlib import closing, contextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from flask import abort, current_app, g
 
@@ -48,7 +49,22 @@ CREATE TABLE IF NOT EXISTS bookings (
     seat_id      INTEGER NOT NULL UNIQUE REFERENCES seats (id),
     buyer_name   TEXT    NOT NULL,
     buyer_phone  TEXT    NOT NULL,
+    buyer_email  TEXT NOT NULL DEFAULT '',
+    order_uuid   TEXT NOT NULL DEFAULT '',
+    ticket_uuid  TEXT NOT NULL DEFAULT '',
+    payment_status TEXT NOT NULL DEFAULT 'paid',
     price        INTEGER NOT NULL CHECK (price >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS reservations (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservation_uuid TEXT NOT NULL,
+    event_id     INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+    seat_id      INTEGER NOT NULL UNIQUE REFERENCES seats (id) ON DELETE CASCADE,
+    buyer_name   TEXT NOT NULL,
+    buyer_phone  TEXT NOT NULL,
+    buyer_email  TEXT NOT NULL,
+    expires_at   TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS app_state (
@@ -60,6 +76,10 @@ CREATE TABLE IF NOT EXISTS app_state (
 
 class SeatUnavailable(Exception):
     """Место уже занято или не относится к выбранному мероприятию."""
+
+
+class ReservationUnavailable(Exception):
+    """Временная бронь мест недоступна или истекла."""
 
 
 class VenueChangeBlocked(Exception):
@@ -320,6 +340,29 @@ def init_db(db_path=DB_PATH):
         db.executescript(SCHEMA)
         migrate_events_schema(db)
         with transaction(db):
+            reservations_table = db.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reservations'"
+            ).fetchone()
+            if reservations_table and "reservation_uuid TEXT NOT NULL UNIQUE" in reservations_table["sql"]:
+                db.execute("DROP TABLE reservations")
+                db.execute(
+                    """
+                    CREATE TABLE reservations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        reservation_uuid TEXT NOT NULL,
+                        event_id INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+                        seat_id INTEGER NOT NULL UNIQUE REFERENCES seats (id) ON DELETE CASCADE,
+                        buyer_name TEXT NOT NULL,
+                        buyer_phone TEXT NOT NULL,
+                        buyer_email TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    )
+                    """
+                )
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_reservations_uuid "
+                    "ON reservations(reservation_uuid)"
+                )
             booking_columns = {
                 row["name"] for row in db.execute("PRAGMA table_info(bookings)")
             }
@@ -337,6 +380,30 @@ def init_db(db_path=DB_PATH):
                     )
                     """
                 )
+            extra_booking_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(bookings)")
+            }
+            if "buyer_email" not in extra_booking_columns:
+                db.execute("ALTER TABLE bookings ADD COLUMN buyer_email TEXT NOT NULL DEFAULT ''")
+            if "order_uuid" not in extra_booking_columns:
+                db.execute("ALTER TABLE bookings ADD COLUMN order_uuid TEXT NOT NULL DEFAULT ''")
+            if "ticket_uuid" not in extra_booking_columns:
+                db.execute("ALTER TABLE bookings ADD COLUMN ticket_uuid TEXT NOT NULL DEFAULT ''")
+            if "payment_status" not in extra_booking_columns:
+                db.execute("ALTER TABLE bookings ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'paid'")
+
+            for booking in db.execute(
+                "SELECT id, ticket_uuid FROM bookings WHERE ticket_uuid = ''"
+            ).fetchall():
+                db.execute(
+                    "UPDATE bookings SET ticket_uuid = ?, order_uuid = COALESCE(NULLIF(order_uuid, ''), ?) "
+                    "WHERE id = ?",
+                    (str(uuid4()), str(uuid4()), booking["id"]),
+                )
+            db.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_ticket_uuid "
+                "ON bookings(ticket_uuid)"
+            )
 
             seeded = db.execute(
                 "SELECT 1 FROM app_state WHERE key = 'demo_data_initialized'"
@@ -476,10 +543,13 @@ def fetch_event(db, event_id):
 def fetch_seats(db, event_id):
     rows = db.execute(
         """
-        SELECT s.id, s.row_num, s.seat_num, s.is_booked,
+        SELECT s.id, s.row_num, s.seat_num,
+               CASE WHEN s.is_booked = 1 OR r.id IS NOT NULL THEN 1 ELSE 0 END AS is_booked,
                e.venue, e.price AS back_price, e.price_middle, e.price_front
         FROM seats AS s
         JOIN events AS e ON e.id = s.event_id
+        LEFT JOIN reservations AS r
+          ON r.seat_id = s.id AND r.expires_at > datetime('now')
         WHERE s.event_id = ?
         ORDER BY s.row_num, s.seat_num
         """,
@@ -526,6 +596,226 @@ def generate_ticket_code(db):
         ).fetchone()
         if not exists:
             return code
+
+
+def reserve_seats(db, event_id, seat_ids, name, phone, email):
+    with transaction(db):
+        db.execute("DELETE FROM reservations WHERE expires_at <= datetime('now')")
+        unique_seat_ids = list(dict.fromkeys(seat_ids))
+        if not unique_seat_ids:
+            raise SeatUnavailable
+
+        placeholders = ",".join("?" for _ in unique_seat_ids)
+        seats = db.execute(
+            f"""
+            SELECT s.id, s.row_num, s.seat_num, s.is_booked,
+                   r.id AS reservation_id,
+                   e.venue, e.price AS back_price,
+                   e.price_middle, e.price_front
+            FROM seats AS s
+            JOIN events AS e ON e.id = s.event_id
+            LEFT JOIN reservations AS r
+              ON r.seat_id = s.id AND r.expires_at > datetime('now')
+            WHERE s.event_id = ? AND s.id IN ({placeholders})
+            """,
+            [event_id, *unique_seat_ids],
+        ).fetchall()
+
+        if len(seats) != len(unique_seat_ids):
+            raise SeatUnavailable
+        if any(seat["is_booked"] or seat["reservation_id"] for seat in seats):
+            raise SeatUnavailable
+
+        reservation_uuid = str(uuid4())
+        expires_at = (
+            datetime.now(timezone.utc) + timedelta(minutes=10)
+        ).strftime("%Y-%m-%d %H:%M:%S")
+        reserved = []
+        total = 0
+        for seat in seats:
+            price = seat_price_for_row(
+                seat["back_price"],
+                seat["price_middle"],
+                seat["price_front"],
+                seat["row_num"],
+                seat["venue"],
+            )
+            total += price
+            db.execute(
+                """
+                INSERT INTO reservations
+                    (reservation_uuid, event_id, seat_id, buyer_name,
+                     buyer_phone, buyer_email, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    reservation_uuid,
+                    event_id,
+                    seat["id"],
+                    name,
+                    phone,
+                    email,
+                    expires_at,
+                ),
+            )
+            reserved.append({
+                "seat_id": seat["id"],
+                "row_num": seat["row_num"],
+                "seat_num": seat["seat_num"],
+                "price": price,
+            })
+    return {
+        "reservation_uuid": reservation_uuid,
+        "expires_at": expires_at,
+        "total": total,
+        "seats": reserved,
+    }
+
+
+def fetch_reservation(db, reservation_uuid):
+    rows = db.execute(
+        """
+        SELECT r.reservation_uuid, r.event_id, r.seat_id,
+               r.buyer_name, r.buyer_phone, r.buyer_email, r.expires_at,
+               s.row_num, s.seat_num, e.title, e.event_date, e.venue,
+               e.price AS back_price, e.price_middle, e.price_front
+        FROM reservations AS r
+        JOIN seats AS s ON s.id = r.seat_id
+        JOIN events AS e ON e.id = r.event_id
+        WHERE r.reservation_uuid = ? AND r.expires_at > datetime('now')
+        ORDER BY s.row_num, s.seat_num
+        """,
+        (reservation_uuid,),
+    ).fetchall()
+    if not rows:
+        return None
+
+    seats = []
+    total = 0
+    for row in rows:
+        price = seat_price_for_row(
+            row["back_price"],
+            row["price_middle"],
+            row["price_front"],
+            row["row_num"],
+            row["venue"],
+        )
+        total += price
+        seats.append({
+            "seat_id": row["seat_id"],
+            "row_num": row["row_num"],
+            "seat_num": row["seat_num"],
+            "price": price,
+        })
+    event = rows[0]
+    return {
+        "reservation_uuid": reservation_uuid,
+        "event_id": event["event_id"],
+        "event_title": event["title"],
+        "event_date": event["event_date"],
+        "buyer_name": event["buyer_name"],
+        "buyer_phone": event["buyer_phone"],
+        "buyer_email": event["buyer_email"],
+        "expires_at": event["expires_at"],
+        "total": total,
+        "seats": seats,
+    }
+
+
+def complete_reservation(db, reservation_uuid):
+    with transaction(db):
+        reservations = db.execute(
+            """
+            SELECT r.*, s.is_booked
+            FROM reservations AS r
+            JOIN seats AS s ON s.id = r.seat_id
+            WHERE r.reservation_uuid = ? AND r.expires_at > datetime('now')
+            """,
+            (reservation_uuid,),
+        ).fetchall()
+        if not reservations:
+            raise ReservationUnavailable
+        if any(row["is_booked"] for row in reservations):
+            raise SeatUnavailable
+
+        event_id = reservations[0]["event_id"]
+        buyer_name = reservations[0]["buyer_name"]
+        buyer_phone = reservations[0]["buyer_phone"]
+        buyer_email = reservations[0]["buyer_email"]
+        order_uuid = str(uuid4())
+        tickets = []
+
+        for reservation in reservations:
+            updated = db.execute(
+                """
+                UPDATE seats SET is_booked = 1
+                WHERE id = ? AND event_id = ? AND is_booked = 0
+                """,
+                (reservation["seat_id"], event_id),
+            )
+            if updated.rowcount != 1:
+                raise SeatUnavailable
+
+            seat = db.execute(
+                """
+                SELECT s.row_num, s.seat_num, e.venue,
+                       e.price AS back_price, e.price_middle, e.price_front
+                FROM seats AS s
+                JOIN events AS e ON e.id = s.event_id
+                WHERE s.id = ? AND s.event_id = ?
+                """,
+                (reservation["seat_id"], event_id),
+            ).fetchone()
+            price = seat_price_for_row(
+                seat["back_price"],
+                seat["price_middle"],
+                seat["price_front"],
+                seat["row_num"],
+                seat["venue"],
+            )
+            ticket_code = generate_ticket_code(db)
+            ticket_uuid = str(uuid4())
+            db.execute(
+                """
+                INSERT INTO bookings
+                    (ticket_code, event_id, seat_id, buyer_name, buyer_phone,
+                     buyer_email, order_uuid, ticket_uuid, payment_status, price)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?)
+                """,
+                (
+                    ticket_code,
+                    event_id,
+                    reservation["seat_id"],
+                    buyer_name,
+                    buyer_phone,
+                    buyer_email,
+                    order_uuid,
+                    ticket_uuid,
+                    price,
+                ),
+            )
+            tickets.append({
+                "ticket_uuid": ticket_uuid,
+                "ticket_code": ticket_code,
+                "seat_id": reservation["seat_id"],
+                "row_num": seat["row_num"],
+                "seat_num": seat["seat_num"],
+                "price": price,
+            })
+
+        db.execute(
+            "DELETE FROM reservations WHERE reservation_uuid = ?",
+            (reservation_uuid,),
+        )
+    return {
+        "order_uuid": order_uuid,
+        "event_id": event_id,
+        "buyer_name": buyer_name,
+        "buyer_phone": buyer_phone,
+        "buyer_email": buyer_email,
+        "total": sum(ticket["price"] for ticket in tickets),
+        "tickets": tickets,
+    }
 
 
 def book_seat(db, event_id, seat_id, name, phone):

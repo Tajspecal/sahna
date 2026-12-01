@@ -1,18 +1,30 @@
 import json
+import os
 import re
+import smtplib
+import io
+import uuid
+from email.message import EmailMessage
+from email.mime.image import MIMEImage
 from pathlib import Path
 
-from flask import Blueprint, abort, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, abort, make_response, redirect, render_template, request, url_for, jsonify, send_file
+
+import qrcode
 
 from config import VENUE_LAYOUTS
 from database import (
     SeatUnavailable,
+    ReservationUnavailable,
     book_seat,
+    complete_reservation,
     fetch_event,
     fetch_seats,
+    fetch_reservation,
     get_db,
+    reserve_seats,
 )
-from validation import normalize_name, normalize_phone
+from validation import normalize_email, normalize_name, normalize_phone
 
 
 main = Blueprint("main", __name__)
@@ -122,6 +134,178 @@ def event_page(event_id):
     return response
 
 
+def send_ticket_email(recipient, event, order):
+    smtp_host = os.environ.get("SMTP_HOST")
+    smtp_port = os.environ.get("SMTP_PORT")
+    smtp_user = os.environ.get("SMTP_USER")
+    smtp_password = os.environ.get("SMTP_PASSWORD")
+    mail_from = os.environ.get("MAIL_FROM")
+    if not all((smtp_host, smtp_port, smtp_user, smtp_password, mail_from)):
+        raise RuntimeError("SMTP settings are not configured in .env")
+
+    message = EmailMessage()
+    message["Subject"] = f"Чек и билеты: {event['title']}"
+    message["From"] = mail_from
+    message["To"] = recipient
+
+    ticket_html = []
+    for index, ticket in enumerate(order["tickets"], start=1):
+        cid = f"qr-{index}"
+        ticket_html.append(
+            f"""
+            <tr>
+              <td style="padding:12px;border:1px solid #ddd;">
+                <strong>Билет {index}: Ряд {ticket['row_num']} · Место {ticket['seat_num']}</strong><br>
+                Код: {ticket['ticket_code']}<br>
+                Цена: {ticket['price']} сомони
+              </td>
+              <td style="padding:12px;border:1px solid #ddd;text-align:center;">
+                <img src="cid:{cid}" alt="QR-код билета" width="180" height="180">
+              </td>
+            </tr>
+            """
+        )
+
+    message.set_content(
+        f"{event['title']}\nДата: {event['event_date']}\n"
+        f"Общая сумма: {order['total']} сомони"
+    )
+    message.add_alternative(
+        f"""
+        <html><body style="font-family:Arial,sans-serif;color:#1f2937">
+          <h2>{event['title']}</h2>
+          <p><strong>Дата:</strong> {event['event_date']}</p>
+          <p><strong>Покупатель:</strong> {order['buyer_name']}</p>
+          <p><strong>Итого:</strong> {order['total']} сомони</p>
+          <table style="border-collapse:collapse;width:100%">{''.join(ticket_html)}</table>
+        </body></html>
+        """,
+        subtype="html",
+    )
+
+    for index, ticket in enumerate(order["tickets"], start=1):
+        qr = qrcode.QRCode(version=None, box_size=10, border=4)
+        qr.add_data(
+            url_for("main.ticket_page", ticket_code=ticket["ticket_uuid"], _external=True)
+        )
+        qr.make(fit=True)
+        image = qr.make_image(fill_color="black", back_color="white")
+        qr_buffer = io.BytesIO()
+        image.save(qr_buffer, format="PNG")
+        cid = f"qr-{index}"
+        qr_attachment = MIMEImage(qr_buffer.getvalue(), _subtype="png")
+        qr_attachment.add_header("Content-ID", f"<{cid}>")
+        qr_attachment.add_header(
+            "Content-Disposition",
+            "inline",
+            filename=f"{ticket['ticket_uuid']}.png",
+        )
+        message.attach(qr_attachment)
+
+    with smtplib.SMTP(smtp_host, int(smtp_port), timeout=20) as smtp:
+        smtp.ehlo()
+        smtp.starttls()
+        smtp.login(smtp_user, smtp_password)
+        smtp.send_message(message)
+
+
+@main.route("/event/<int:event_id>/reserve", methods=["POST"])
+def reserve_event_seats(event_id):
+    data = request.get_json(silent=True) or {}
+    name = normalize_name(str(data.get("name", "")))
+    phone = normalize_phone(str(data.get("phone", "")))
+    email = normalize_email(str(data.get("email", "")))
+    seat_ids = data.get("seat_ids", [])
+
+    if not isinstance(seat_ids, list):
+        return jsonify(error="Некорректный список мест."), 400
+    if name is None:
+        return jsonify(error="Укажите корректное имя."), 400
+    if phone is None:
+        return jsonify(error="Укажите номер телефона в формате +992 XX XXX XX XX."), 400
+    if email is None:
+        return jsonify(error="Укажите корректный Email."), 400
+
+    try:
+        normalized_ids = [int(seat_id) for seat_id in seat_ids]
+        reservation = reserve_seats(get_db(), event_id, normalized_ids, name, phone, email)
+    except (SeatUnavailable, ValueError, TypeError):
+        return jsonify(error="Одно или несколько мест уже заняты. Обновите выбор."), 409
+
+    event = fetch_event(get_db(), event_id)
+    return jsonify(
+        reservation_uuid=reservation["reservation_uuid"],
+        total=reservation["total"],
+        seats=reservation["seats"],
+        event_title=event["title"],
+        buyer_email=email,
+        expires_at=reservation["expires_at"],
+    )
+
+
+@main.route("/event/<int:event_id>/pay", methods=["POST"])
+def pay_event_seats(event_id):
+    data = request.get_json(silent=True) or {}
+    reservation_uuid = str(data.get("reservation_uuid", "")).strip()
+    if not reservation_uuid:
+        return jsonify(error="Время бронирования истекло."), 400
+
+    db = get_db()
+    reservation = fetch_reservation(db, reservation_uuid)
+    if reservation is None or reservation["event_id"] != event_id:
+        return jsonify(error="Временная бронь истекла или не относится к этому мероприятию."), 409
+
+    try:
+        order = complete_reservation(db, reservation_uuid)
+    except ReservationUnavailable:
+        return jsonify(error="Временная бронь истекла. Выберите места заново."), 409
+    except SeatUnavailable:
+        return jsonify(error="Одно или несколько мест успели занять."), 409
+
+    event = fetch_event(db, event_id)
+    email_error = None
+    try:
+        send_ticket_email(order["buyer_email"], dict(event), order)
+    except Exception as exc:
+        email_error = str(exc)
+        print(f"SMTP ticket delivery failed: {exc}", flush=True)
+
+    return jsonify(
+        order_uuid=order["order_uuid"],
+        event_title=event["title"],
+        event_date=event["event_date"],
+        buyer_name=order["buyer_name"],
+        total=order["total"],
+        tickets=[
+            {
+                **ticket,
+                "qr_url": url_for("main.ticket_qr", ticket_uuid=ticket["ticket_uuid"]),
+            }
+            for ticket in order["tickets"]
+        ],
+        email_error=email_error,
+    )
+
+
+@main.route("/qr/<ticket_uuid>")
+def ticket_qr(ticket_uuid):
+    try:
+        uuid.UUID(ticket_uuid)
+    except ValueError:
+        abort(404)
+
+    qr = qrcode.QRCode(version=None, box_size=10, border=4)
+    qr.add_data(url_for("main.ticket_page", ticket_code=ticket_uuid, _external=True))
+    qr.make(fit=True)
+    image = qr.make_image(fill_color="black", back_color="white")
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    output.seek(0)
+    response = make_response(send_file(output, mimetype="image/png", download_name=f"{ticket_uuid}.png"))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @main.route("/events/<int:event_id>")
 def event_detail_page(event_id):
     event = fetch_event(get_db(), event_id)
@@ -133,15 +317,16 @@ def ticket_page(ticket_code):
     ticket = get_db().execute(
         """
         SELECT b.ticket_code, b.buyer_name,
+               b.buyer_email, b.ticket_uuid,
                e.title, e.category, e.venue, e.event_date,
                e.duration_minutes, e.age_limit, b.price AS price,
                s.row_num, s.seat_num
         FROM bookings AS b
         JOIN events AS e ON e.id = b.event_id
         JOIN seats  AS s ON s.id = b.seat_id
-        WHERE b.ticket_code = ?
+        WHERE b.ticket_code = ? OR b.ticket_uuid = ?
         """,
-        (ticket_code.upper(),),
+        (ticket_code.upper(), ticket_code),
     ).fetchone()
     if ticket is None:
         abort(404)

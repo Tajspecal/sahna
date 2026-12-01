@@ -18,21 +18,29 @@ import { createEventScene } from './event-scene.js';
         resetView: document.getElementById('reset-view'),
         exitSeat: document.getElementById('seat-exit'),
         bookingFields: document.getElementById('booking-fields'),
-        row: document.getElementById('sel-row'),
-        seat: document.getElementById('sel-seat'),
+        selectedSeats: document.getElementById('selected-seats'),
         note: document.getElementById('choice-note'),
-        seatInput: document.getElementById('seat-id'),
+        seatIds: document.getElementById('seat-ids'),
         price: document.getElementById('ticket-price'),
         buy: document.getElementById('buy-button'),
         form: document.getElementById('booking-form'),
+        email: document.getElementById('buyer-email'),
+        phone: document.getElementById('buyer-phone'),
+        name: document.getElementById('buyer-name'),
+        paymentModal: document.getElementById('payment-modal'),
+        paymentClose: document.getElementById('payment-close'),
+        paymentFill: document.getElementById('payment-fill'),
+        paymentPay: document.getElementById('payment-pay'),
+        paymentEvent: document.getElementById('payment-event'),
+        paymentStatus: document.getElementById('payment-status'),
+        paidTickets: document.getElementById('paid-tickets'),
+        cardNumber: document.getElementById('test-card-number'),
+        cardExpiry: document.getElementById('test-card-expiry'),
+        cardCvv: document.getElementById('test-card-cvv'),
     };
 
-    // Защита от двойной отправки формы
-    ui.form.addEventListener('submit', (e) => {
-        if (!ui.seatInput.value) { e.preventDefault(); return; }
-        ui.buy.disabled = true;
-        ui.buy.textContent = 'Бронируем…';
-    });
+    const selectedSeats = new Map();
+    let reservationUuid = null;
 
     // Кнопка «Назад» не должна показывать устаревшие статусы мест
     window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
@@ -354,33 +362,85 @@ import { createEventScene } from './event-scene.js';
         ui.fullscreen.title = label;
     });
 
+    function renderSelectedSeats() {
+        ui.selectedSeats.replaceChildren();
+        let total = 0;
+        selectedSeats.forEach((seat) => {
+            total += seat.data.price;
+            const row = document.createElement('div');
+            row.className = 'selected-seat-row';
+            row.innerHTML = `
+                <span>Ряд <strong>${seat.data.row_num}</strong></span>
+                <span>Место <strong>${seat.data.seat_num}</strong></span>
+                <span><strong>${seat.data.price}</strong> сомони</span>
+            `;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'remove-seat';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', `Убрать ряд ${seat.data.row_num}, место ${seat.data.seat_num}`);
+            remove.addEventListener('click', () => removeSelectedSeat(seat));
+            row.append(remove);
+            ui.selectedSeats.append(row);
+        });
+
+        ui.seatIds.value = [...selectedSeats.keys()].join(',');
+        ui.price.textContent = `${total} сомони`;
+        ui.buy.disabled = selectedSeats.size === 0;
+        ui.exitSeat.hidden = selectedSeats.size === 0;
+        ui.note.textContent = selectedSeats.size
+            ? 'Заполните данные покупателя.'
+            : (SEATS.some((seat) => seat.is_booked === 0)
+                ? 'Нажмите на свободное кресло в зале.'
+                : 'Все места на это мероприятие заняты.');
+        ui.bookingFields.hidden = selectedSeats.size === 0;
+        ui.ticketPanel.classList.toggle('is-open', selectedSeats.size > 0);
+    }
+
+    function removeSelectedSeat(seat) {
+        if (!selectedSeats.has(seat.data.id)) return;
+        selectedSeats.delete(seat.data.id);
+        seat.selected = false;
+        paintSeat(seat);
+        if (selectedSeat === seat) {
+            selectedSeat = [...selectedSeats.values()].at(-1) || null;
+        }
+        if (selectedSeat) {
+            highlight.position.copy(selectedSeat.position);
+            highlight.rotation.y = selectedSeat.angle;
+            highlight.visible = true;
+            marker.position.copy(selectedSeat.position).add(point(0, 1.45, 0));
+            flyTo('seat', seatView(selectedSeat));
+        } else {
+            highlight.visible = false;
+            marker.visible = false;
+            flyTo('hall', hallView());
+        }
+        renderSelectedSeats();
+    }
+
     function selectSeat(seat) {
         if (seat.data.is_booked === 1) {
             showToast(`Ряд ${seat.data.row_num}, место ${seat.data.seat_num} уже занято`);
             return;
         }
-        if (selectedSeat) {
-            selectedSeat.selected = false;
-            paintSeat(selectedSeat);
+        if (selectedSeats.has(seat.data.id)) {
+            removeSelectedSeat(seat);
+            return;
         }
+
         selectedSeat = seat;
         seat.selected = true;
+        selectedSeats.set(seat.data.id, seat);
         paintSeat(seat);
 
         highlight.position.copy(seat.position);
         highlight.rotation.y = seat.angle;
         highlight.visible = true;
         marker.position.copy(seat.position).add(point(0, 1.45, 0));
-
         ui.toast.hidden = true;
-        ui.row.textContent = seat.data.row_num;
-        ui.seat.textContent = seat.data.seat_num;
-        ui.price.textContent = `${seat.data.price} сомони`;
-        ui.note.textContent = 'Заполните поля для билета.';
-        ui.seatInput.value = seat.data.id;
-        ui.buy.disabled = false;
-        ui.exitSeat.hidden = false;
-        setTicketExpanded(Boolean(document.querySelector('.error')));
+        renderSelectedSeats();
+        setTicketExpanded(false);
         ui.ticketPanel.classList.add('is-open');
         flyTo('seat', seatView(seat));
     }
@@ -392,29 +452,137 @@ import { createEventScene } from './event-scene.js';
         ui.panelExpand.textContent = expanded ? 'Свернуть' : 'Развернуть';
     }
 
-    function exitSeat() {
-        if (selectedSeat) {
-            selectedSeat.selected = false;
-            paintSeat(selectedSeat);
-            selectedSeat = null;
+    async function readApiResponse(response) {
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            if (response.status === 404) {
+                throw new Error('Сервер не распознал запрос. Перезапустите приложение и обновите страницу.');
+            }
+            throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`);
         }
+        return response.json();
+    }
 
+    function exitSeat() {
+        selectedSeats.forEach((seat) => {
+            seat.selected = false;
+            paintSeat(seat);
+        });
+        selectedSeats.clear();
+        selectedSeat = null;
         highlight.visible = false;
         marker.visible = false;
-        ui.row.textContent = '—';
-        ui.seat.textContent = '—';
-        ui.price.textContent = `от ${EVENT.basePrice} сомони`;
-        ui.seatInput.value = '';
-        ui.buy.disabled = true;
-        ui.exitSeat.hidden = true;
-        ui.note.textContent = SEATS.some((seat) => seat.is_booked === 0)
-            ? 'Нажмите на свободное кресло в зале.'
-            : 'Все места на это мероприятие заняты.';
+        reservationUuid = null;
+        renderSelectedSeats();
         ui.ticketPanel.classList.remove('is-open');
         setTicketExpanded(false);
         hideHover();
         flyTo('hall', hallView());
     }
+
+    ui.form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!selectedSeats.size) return;
+        const seatIds = [...selectedSeats.keys()];
+        ui.buy.disabled = true;
+        ui.buy.textContent = 'Резервируем…';
+        ui.paymentStatus.textContent = '';
+
+        try {
+            const response = await fetch(`${window.location.pathname}/reserve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: ui.name.value,
+                    phone: ui.phone.value,
+                    email: ui.email.value,
+                    seat_ids: seatIds,
+                }),
+            });
+            const result = await readApiResponse(response);
+            if (!response.ok) throw new Error(result.error || 'Не удалось зарезервировать места.');
+            reservationUuid = result.reservation_uuid;
+            ui.paymentEvent.textContent =
+                `${result.event_title} · Итого: ${result.total} сомони`;
+            ui.paymentPay.textContent = `Оплатить ${result.total} сомони`;
+            ui.paymentStatus.textContent = '';
+            ui.paidTickets.replaceChildren();
+            ui.paymentModal.hidden = false;
+        } catch (error) {
+            showToast(error.message);
+        } finally {
+            ui.buy.disabled = selectedSeats.size === 0;
+            ui.buy.textContent = 'Купить билет(ы)';
+        }
+    });
+
+    ui.paymentFill.addEventListener('click', () => {
+        ui.cardNumber.value = '8600 0000 0000 0000';
+        ui.cardExpiry.value = '12/30';
+        ui.cardCvv.value = '123';
+    });
+
+    ui.paymentClose.addEventListener('click', () => {
+        ui.paymentModal.hidden = true;
+    });
+
+    ui.paymentPay.addEventListener('click', async () => {
+        if (!reservationUuid) return;
+        ui.paymentPay.disabled = true;
+        ui.paymentPay.textContent = 'Проверяем оплату…';
+        ui.paymentStatus.textContent = '';
+        try {
+            const response = await fetch(`${window.location.pathname}/pay`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reservation_uuid: reservationUuid }),
+            });
+            const result = await readApiResponse(response);
+            if (!response.ok) throw new Error(result.error || 'Оплата не выполнена.');
+
+            ui.paymentEvent.textContent =
+                `${result.event_title} · ${result.event_date}`;
+            ui.paidTickets.replaceChildren();
+            result.tickets.forEach((ticket) => {
+                const card = document.createElement('div');
+                card.className = 'paid-ticket';
+                card.innerHTML = `
+                    <div>
+                        <strong>${result.event_title}</strong><br>
+                        Ряд ${ticket.row_num} · Место ${ticket.seat_num}<br>
+                        ${ticket.price} сомони<br>
+                        Код: ${ticket.ticket_code}
+                    </div>
+                    <img src="${ticket.qr_url}" alt="QR-код билета">
+                `;
+                ui.paidTickets.append(card);
+            });
+            ui.paymentStatus.textContent =
+                `Оплата успешна. Общая сумма: ${result.total} сомони.`;
+            ui.paymentStatus.style.color = '#34d399';
+            if (result.email_error) {
+                console.error(`Ошибка отправки билетов на Email: ${result.email_error}`);
+                ui.paymentStatus.textContent += ` Email не отправлен: ${result.email_error}`;
+            }
+            selectedSeats.forEach((seat) => {
+                seat.data.is_booked = 1;
+                seat.selected = false;
+                paintSeat(seat);
+            });
+            selectedSeats.clear();
+            selectedSeat = null;
+            reservationUuid = null;
+            highlight.visible = false;
+            marker.visible = false;
+            renderSelectedSeats();
+        } catch (error) {
+            ui.paymentStatus.style.color = '#fca5a5';
+            ui.paymentStatus.textContent = error.message;
+        } finally {
+            ui.paymentPay.disabled = false;
+            ui.paymentPay.textContent = 'Оплатить';
+        }
+    });
 
     function setHovered(seat) {
         if (hoveredSeat === seat) return;

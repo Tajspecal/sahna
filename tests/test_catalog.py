@@ -64,11 +64,15 @@ class TicketonCatalogTests(unittest.TestCase):
         self.assertNotIn("Смотреть все", html)
         self.assertLess(
             html.index('class="featured"'),
+            html.index('class="event-shelves"'),
+        )
+        self.assertLess(
+            html.index('class="event-shelves"'),
             html.index('class="date-calendar"'),
         )
         self.assertLess(
             html.index('class="date-calendar"'),
-            html.index('class="event-shelves"'),
+            html.index('<div class="toolbar">'),
         )
 
         positions = [

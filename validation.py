@@ -20,3 +20,12 @@ def normalize_phone(raw):
     if len(digits) == 12 and digits.startswith("992"):
         return "+" + digits
     return None
+
+
+def normalize_email(raw):
+    email = unicodedata.normalize("NFC", raw.strip()).lower()
+    if len(email) > 254:
+        return None
+    if not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,63}", email):
+        return None
+    return email
