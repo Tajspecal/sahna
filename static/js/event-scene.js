@@ -3,7 +3,7 @@ export function createEventScene({ THREE, OrbitControls, EVENT, SEATS, ui, showF
     try {
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch (error) {
-        showFatalError('Ваш браузер не поддерживает WebGL. Откройте страницу в современном браузере или включите аппаратное ускорение.');
+        showFatalError(window.SahnaI18n.t('error_webgl'));
         throw error;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));

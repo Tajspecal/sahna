@@ -1,5 +1,7 @@
 import { createEventScene } from './event-scene.js';
 
+    const i18n = window.SahnaI18n;
+    const t = i18n.t;
     const EVENT = JSON.parse(document.getElementById('event-data').textContent);
     const SEATS = JSON.parse(document.getElementById('seats-data').textContent);
 
@@ -56,7 +58,7 @@ import { createEventScene } from './event-scene.js';
         THREE = await import('three');
         ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
     } catch (error) {
-        showFatalError('Не удалось загрузить библиотеку 3D-графики. Проверьте подключение к интернету и обновите страницу.');
+        showFatalError(t('error_threejs'));
         throw error;
     }
 
@@ -345,7 +347,7 @@ import { createEventScene } from './event-scene.js';
     });
     ui.fullscreen.addEventListener('click', () => {
         if (!document.fullscreenEnabled) {
-            showToast('Полный экран недоступен в этом браузере.');
+            showToast(t('fullscreen_unavailable'));
             return;
         }
         const fullscreenAction = document.fullscreenElement
@@ -353,11 +355,11 @@ import { createEventScene } from './event-scene.js';
             : ui.hall.requestFullscreen();
         fullscreenAction.catch((error) => {
             console.error('Не удалось изменить режим полного экрана.', error);
-            showToast('Не удалось изменить режим полного экрана.');
+            showToast(t('fullscreen_failed'));
         });
     });
     document.addEventListener('fullscreenchange', () => {
-        const label = document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран';
+        const label = document.fullscreenElement ? t('fullscreen_exit') : t('fullscreen');
         ui.fullscreen.setAttribute('aria-label', label);
         ui.fullscreen.title = label;
     });
@@ -369,30 +371,43 @@ import { createEventScene } from './event-scene.js';
             total += seat.data.price;
             const row = document.createElement('div');
             row.className = 'selected-seat-row';
-            row.innerHTML = `
-                <span>Ряд <strong>${seat.data.row_num}</strong></span>
-                <span>Место <strong>${seat.data.seat_num}</strong></span>
-                <span><strong>${seat.data.price}</strong> сомони</span>
-            `;
+            const rowLabel = document.createElement('span');
+            rowLabel.append(document.createTextNode(`${t('row')} `));
+            const rowNumber = document.createElement('strong');
+            rowNumber.textContent = String(seat.data.row_num);
+            rowLabel.append(rowNumber);
+            const seatLabel = document.createElement('span');
+            seatLabel.append(document.createTextNode(`${t('seat')} `));
+            const seatNumber = document.createElement('strong');
+            seatNumber.textContent = String(seat.data.seat_num);
+            seatLabel.append(seatNumber);
+            const seatPrice = document.createElement('span');
+            const price = document.createElement('strong');
+            price.textContent = String(seat.data.price);
+            seatPrice.append(price, document.createTextNode(` ${t('currency')}`));
+            row.append(rowLabel, seatLabel, seatPrice);
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'remove-seat';
             remove.textContent = '×';
-            remove.setAttribute('aria-label', `Убрать ряд ${seat.data.row_num}, место ${seat.data.seat_num}`);
+            remove.setAttribute('aria-label', t('remove_seat', {
+                row: seat.data.row_num,
+                seat: seat.data.seat_num,
+            }));
             remove.addEventListener('click', () => removeSelectedSeat(seat));
             row.append(remove);
             ui.selectedSeats.append(row);
         });
 
         ui.seatIds.value = [...selectedSeats.keys()].join(',');
-        ui.price.textContent = `${total} сомони`;
+        ui.price.textContent = i18n.formatMoney(total);
         ui.buy.disabled = selectedSeats.size === 0;
         ui.exitSeat.hidden = selectedSeats.size === 0;
         ui.note.textContent = selectedSeats.size
-            ? 'Заполните данные покупателя.'
+            ? t('buyer_details_prompt')
             : (SEATS.some((seat) => seat.is_booked === 0)
-                ? 'Нажмите на свободное кресло в зале.'
-                : 'Все места на это мероприятие заняты.');
+                ? t('select_free_seat')
+                : t('all_seats_occupied'));
         ui.bookingFields.hidden = selectedSeats.size === 0;
         ui.ticketPanel.classList.toggle('is-open', selectedSeats.size > 0);
     }
@@ -421,7 +436,7 @@ import { createEventScene } from './event-scene.js';
 
     function selectSeat(seat) {
         if (seat.data.is_booked === 1) {
-            showToast(`Ряд ${seat.data.row_num}, место ${seat.data.seat_num} уже занято`);
+            showToast(t('seat_taken', { row: seat.data.row_num, seat: seat.data.seat_num }));
             return;
         }
         if (selectedSeats.has(seat.data.id)) {
@@ -449,16 +464,16 @@ import { createEventScene } from './event-scene.js';
         ui.ticketPanel.classList.toggle('is-expanded', expanded);
         ui.bookingFields.hidden = !expanded;
         ui.panelExpand.setAttribute('aria-expanded', String(expanded));
-        ui.panelExpand.textContent = expanded ? 'Свернуть' : 'Развернуть';
+        ui.panelExpand.textContent = expanded ? t('collapse') : t('expand');
     }
 
     async function readApiResponse(response) {
         const contentType = response.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) {
             if (response.status === 404) {
-                throw new Error('Сервер не распознал запрос. Перезапустите приложение и обновите страницу.');
+                throw new Error(t('server_unrecognized'));
             }
-            throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`);
+            throw new Error(t('unexpected_response', { status: response.status }));
         }
         return response.json();
     }
@@ -485,7 +500,7 @@ import { createEventScene } from './event-scene.js';
         if (!selectedSeats.size) return;
         const seatIds = [...selectedSeats.keys()];
         ui.buy.disabled = true;
-        ui.buy.textContent = 'Резервируем…';
+        ui.buy.textContent = t('reservation_pending');
         ui.paymentStatus.textContent = '';
 
         try {
@@ -500,19 +515,19 @@ import { createEventScene } from './event-scene.js';
                 }),
             });
             const result = await readApiResponse(response);
-            if (!response.ok) throw new Error(result.error || 'Не удалось зарезервировать места.');
+            if (!response.ok) throw new Error(i18n.translateError(result.error || t('seat_unavailable')));
             reservationUuid = result.reservation_uuid;
             ui.paymentEvent.textContent =
-                `${result.event_title} · Итого: ${result.total} сомони`;
-            ui.paymentPay.textContent = `Оплатить ${result.total} сомони`;
+                `${result.event_title} · ${t('total')}: ${i18n.formatMoney(result.total)}`;
+            ui.paymentPay.textContent = `${t('pay')} ${i18n.formatMoney(result.total)}`;
             ui.paymentStatus.textContent = '';
             ui.paidTickets.replaceChildren();
             ui.paymentModal.hidden = false;
         } catch (error) {
-            showToast(error.message);
+            showToast(i18n.translateError(error.message));
         } finally {
             ui.buy.disabled = selectedSeats.size === 0;
-            ui.buy.textContent = 'Купить билет(ы)';
+            ui.buy.textContent = t('buy_tickets');
         }
     });
 
@@ -529,7 +544,7 @@ import { createEventScene } from './event-scene.js';
     ui.paymentPay.addEventListener('click', async () => {
         if (!reservationUuid) return;
         ui.paymentPay.disabled = true;
-        ui.paymentPay.textContent = 'Проверяем оплату…';
+        ui.paymentPay.textContent = t('payment_pending');
         ui.paymentStatus.textContent = '';
         try {
             const response = await fetch(`${window.location.pathname}/pay`, {
@@ -538,10 +553,10 @@ import { createEventScene } from './event-scene.js';
                 body: JSON.stringify({ reservation_uuid: reservationUuid }),
             });
             const result = await readApiResponse(response);
-            if (!response.ok) throw new Error(result.error || 'Оплата не выполнена.');
+            if (!response.ok) throw new Error(i18n.translateError(result.error || t('payment_failed')));
 
             ui.paymentEvent.textContent =
-                `${result.event_title} · ${result.event_date}`;
+                `${result.event_title} · ${i18n.formatDate(result.event_date)}`;
             ui.paidTickets.replaceChildren();
             result.tickets.forEach((ticket) => {
                 const card = document.createElement('div');
@@ -549,20 +564,21 @@ import { createEventScene } from './event-scene.js';
                 card.innerHTML = `
                     <div>
                         <strong>${result.event_title}</strong><br>
-                        Ряд ${ticket.row_num} · Место ${ticket.seat_num}<br>
-                        ${ticket.price} сомони<br>
-                        Код: ${ticket.ticket_code}
+                        ${t('row')} ${ticket.row_num} · ${t('seat')} ${ticket.seat_num}<br>
+                        ${i18n.formatMoney(ticket.price)}<br>
+                        ${t('ticket_code')}: ${ticket.ticket_code}
                     </div>
-                    <img src="${ticket.qr_url}" alt="QR-код билета">
+                    <img src="${ticket.qr_url}" alt="${t('qr_code')}">
                 `;
                 ui.paidTickets.append(card);
             });
-            ui.paymentStatus.textContent =
-                `Оплата успешна. Общая сумма: ${result.total} сомони.`;
+            ui.paymentStatus.textContent = t('payment_success', {
+                total: new Intl.NumberFormat(i18n.locale).format(result.total),
+            });
             ui.paymentStatus.style.color = '#34d399';
             if (result.email_error) {
                 console.error(`Ошибка отправки билетов на Email: ${result.email_error}`);
-                ui.paymentStatus.textContent += ` Email не отправлен: ${result.email_error}`;
+                ui.paymentStatus.textContent += ` ${t('email_not_sent', { error: result.email_error })}`;
             }
             selectedSeats.forEach((seat) => {
                 seat.data.is_booked = 1;
@@ -580,7 +596,7 @@ import { createEventScene } from './event-scene.js';
             ui.paymentStatus.textContent = error.message;
         } finally {
             ui.paymentPay.disabled = false;
-            ui.paymentPay.textContent = 'Оплатить';
+            ui.paymentPay.textContent = t('pay');
         }
     });
 
@@ -629,7 +645,7 @@ import { createEventScene } from './event-scene.js';
         setHovered(seat);
         const booked = seat.data.is_booked === 1;
         const rect = ui.hall.getBoundingClientRect();
-        ui.tooltip.textContent = `Ряд ${seat.data.row_num} · Место ${seat.data.seat_num} — ${booked ? 'занято' : `${seat.data.price} сомони`}`;
+        ui.tooltip.textContent = `${t('row')} ${seat.data.row_num} · ${t('seat')} ${seat.data.seat_num} — ${booked ? t('seat_taken', { row: seat.data.row_num, seat: seat.data.seat_num }) : i18n.formatMoney(seat.data.price)}`;
         ui.tooltip.style.left = `${event.clientX - rect.left}px`;
         ui.tooltip.style.top = `${event.clientY - rect.top}px`;
         ui.tooltip.hidden = false;
@@ -642,6 +658,15 @@ import { createEventScene } from './event-scene.js';
     ui.exitSeat.addEventListener('click', exitSeat);
     ui.panelExpand.addEventListener('click', () => {
         setTicketExpanded(!ui.ticketPanel.classList.contains('is-expanded'));
+    });
+    window.addEventListener('sahna-language-change', () => {
+        renderSelectedSeats();
+        ui.panelExpand.textContent = ui.ticketPanel.classList.contains('is-expanded')
+            ? t('collapse')
+            : t('expand');
+        const fullscreenLabel = document.fullscreenElement ? t('fullscreen_exit') : t('fullscreen');
+        ui.fullscreen.setAttribute('aria-label', fullscreenLabel);
+        ui.fullscreen.title = fullscreenLabel;
     });
     controls.addEventListener('start', () => { userMoved = true; });
 

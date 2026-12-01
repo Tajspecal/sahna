@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAHNA — каталог мероприятий</title>
+    <title data-i18n="home_title">SAHNA — каталог мероприятий</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/language.css') }}">
     <style>
         :root {
             --bg: #10090a;
@@ -73,9 +74,16 @@
             text-transform: uppercase;
         }
         .featured { position: relative; width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 20px auto 24px; }
-        .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-color: #785b48 transparent; scrollbar-width: thin; }
+        .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+        .featured-track::-webkit-scrollbar { display: none; }
         .feature-slide { position: relative; isolation: isolate; display: flex; flex: 0 0 calc((100% - 32px) / 3); min-width: 0; aspect-ratio: 5 / 7; overflow: hidden; border-radius: 22px; background: repeating-linear-gradient(90deg, #26080f 0 11px, #4b111c 17px, #330b13 24px, #631a27 31px, #27080f 40px); }
         .feature-slide-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #10090a; }
+        .featured-pagination { position: absolute; z-index: 3; bottom: 10px; left: 50%; display: flex; max-width: calc(100% - 24px); align-items: center; justify-content: center; padding: 3px 4px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(16, 9, 10, .62); backdrop-filter: blur(6px); }
+        .featured-pagination:empty { display: none; }
+        .featured-dot { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+        .featured-dot::before { width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .62); content: ""; transition: width .18s, background-color .18s; }
+        .featured-dot[aria-pressed="true"]::before { width: 24px; background: #fff; }
+        .featured-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
         .date-calendar { width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 0 auto 28px; padding: 18px 22px; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(145deg, #241216, #1b1012); color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
         .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
         .calendar-month { color: var(--muted); font-size: 13px; font-weight: 700; text-transform: capitalize; }
@@ -167,15 +175,29 @@
         .empty { margin-bottom: 56px; padding: 44px 20px; border: 1px dashed var(--line); border-radius: 16px; background: #1b1012; color: var(--muted); text-align: center; }
         .filter-empty[hidden] { display: none; }
         .site-footer { margin-top: auto; border-top: 1px solid var(--line); padding: 38px clamp(28px, 5vw, 72px) 18px; background: #120a0c; color: var(--text); }
-        .footer-grid { display: grid; width: min(1420px, 100%); grid-template-columns: 1.2fr 1fr 1fr; gap: clamp(24px, 5vw, 72px); margin: 0 auto; }
-        .footer-brand h2, .footer-column h2 { margin-bottom: 14px; color: var(--accent); font-size: 15px; font-weight: 600; }
+        .footer-grid { display: grid; width: min(1420px, 100%); grid-template-columns: 1.2fr 1fr 1fr 1.2fr; gap: clamp(24px, 5vw, 72px); margin: 0 auto; }
+        .footer-brand h2, .footer-column h2, .footer-contact h2 { margin-bottom: 14px; color: var(--accent); font-size: 15px; font-weight: 600; }
         .footer-brand strong { display: block; margin-bottom: 8px; color: var(--accent); font: 700 27px/1 var(--serif); letter-spacing: .12em; }
         .footer-brand p { max-width: 310px; color: var(--muted); font-size: 14px; }
         .footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
         .footer-column h2 { margin-bottom: 0; color: var(--accent); }
         .footer-column a { color: var(--muted); font-size: 14px; }
         .footer-column a:hover { color: var(--accent); text-decoration: underline; }
+        .footer-contact { display: flex; flex-direction: column; gap: 14px; }
+        .footer-contact h2 { margin-bottom: 0; }
+        .footer-contact__item { display: flex; align-items: center; gap: 12px; }
+        .footer-contact__icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: rgba(214, 164, 94, .1); color: var(--accent); }
+        .footer-contact__icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+        .footer-contact__item div { display: flex; min-width: 0; flex-direction: column; }
+        .footer-contact__label { color: var(--muted); font-size: 13px; }
+        .footer-contact__item a { color: var(--text); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+        .footer-contact__item a:hover { color: var(--accent); }
         .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+        @media (max-width: 700px) {
+            body::before, body::after { display: none; }
+            .feature-slide { background: var(--bg); }
+            .poster--curtain { background: var(--card); }
+        }
         @media (min-width: 1201px) {
             .feature-slide { flex-basis: calc((100% - 48px) / 4); }
         }
@@ -187,10 +209,14 @@
             .meta { font-size: 10px; }
             .card-footer { align-items: stretch; flex-direction: column; gap: 8px; }
             .price { font-size: 17px; }
+            .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 620px) {
             .featured { margin-top: 14px; }
             .feature-slide { flex-basis: calc((100% - 16px) / 2); }
+            .featured-pagination { bottom: 8px; padding: 2px 3px; }
+            .featured-dot { width: 20px; height: 24px; flex-basis: 20px; }
+            .featured-dot[aria-pressed="true"]::before { width: 18px; }
             .event-shelves { margin-bottom: 24px; }
             .event-shelf__heading h2 { font-size: 20px; }
             .event-shelf__track { gap: 10px; }
@@ -204,6 +230,7 @@
         }
         @media (max-width: 520px) {
             .hero { min-height: clamp(110px, 22vh, 140px); }
+            .stage { padding-top: 48px; }
             .toolbar { margin-top: 26px; }
             .toolbar { align-items: flex-start; }
             h1 { font-size: 29px; }
@@ -232,41 +259,43 @@
     </div>
     <div class="shelf-card__body">
         <h3>{{ event.title }}</h3>
-        <p class="shelf-card__date">{{ event.event_date | ru_date }}</p>
+    <p class="shelf-card__date" data-local-date="{{ event.event_date }}">{{ event.event_date | ru_date }}</p>
         <p class="shelf-card__price">
-            {% if event.price == 0 %}Бесплатно{% else %}от {{ event.price }} сомони{% endif %}
+        {% if event.price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="from">от</span> {{ event.price }} <small data-i18n="currency">сомони</small>{% endif %}
         </p>
     </div>
 </a>
 {% endmacro %}
 <body>
     <header class="hero">
+        {% include "_language_switcher.html" %}
         <div class="stage">
             <a class="logo" href="{{ url_for('main.index') }}">SAHNA</a>
-            <p class="slogan" lang="tg">Саҳна — ҳамаи консертҳо ва намоишномаҳои театрӣ дар як ҷо</p>
-            <span class="stage-label">Выберите своё мероприятие</span>
+            <p class="slogan" data-i18n="slogan">Саҳна — ҳамаи консертҳо ва намоишномаҳои театрӣ дар як ҷо</p>
+            <span class="stage-label" data-i18n="stage_label">Выберите своё мероприятие</span>
         </div>
     </header>
 
     {% if display_events | selectattr('poster_image') | list %}
-    <section class="featured" aria-label="Рекомендуемые мероприятия">
+    <section class="featured" aria-label="Рекомендуемые мероприятия" data-i18n-aria-label="featured">
         <div class="featured-track" id="featured-track">
             {% for event in display_events if event.poster_image %}
-            <a class="feature-slide" data-feature-slide href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии: {{ event.title }}">
+            <a class="feature-slide" data-feature-slide href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии" data-i18n-aria-label="event_details">
                 <img class="feature-slide-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="eager">
             </a>
             {% endfor %}
         </div>
+        <nav class="featured-pagination" id="featured-pagination" aria-label="Рекомендуемые мероприятия" data-i18n-aria-label="featured"></nav>
     </section>
     {% endif %}
 
     <main>
         {% if popular_events or movie_events or concert_events %}
-        <section class="event-shelves" aria-label="Подборки мероприятий">
+        <section class="event-shelves" aria-label="Подборки мероприятий" data-i18n-aria-label="collections">
             {% if popular_events %}
             <section class="event-shelf" aria-labelledby="popular-events-title">
                 <div class="event-shelf__heading">
-                    <h2 id="popular-events-title">Популярное</h2>
+                    <h2 id="popular-events-title" data-i18n="popular">Популярное</h2>
                 </div>
                 <div class="event-shelf__track" id="popular-events">
                     {% for event in popular_events %}{{ shelf_card(event) }}{% endfor %}
@@ -276,7 +305,7 @@
             {% if movie_events %}
             <section class="event-shelf" aria-labelledby="movie-events-title">
                 <div class="event-shelf__heading">
-                    <h2 id="movie-events-title">Фильмы</h2>
+                    <h2 id="movie-events-title" data-i18n="movies">Фильмы</h2>
                 </div>
                 <div class="event-shelf__track" id="movie-events">
                     {% for event in movie_events %}{{ shelf_card(event) }}{% endfor %}
@@ -286,7 +315,7 @@
             {% if concert_events %}
             <section class="event-shelf" aria-labelledby="concert-events-title">
                 <div class="event-shelf__heading">
-                    <h2 id="concert-events-title">Концерты</h2>
+                    <h2 id="concert-events-title" data-i18n="concerts">Концерты</h2>
                 </div>
                 <div class="event-shelf__track" id="concert-events">
                     {% for event in concert_events %}{{ shelf_card(event) }}{% endfor %}
@@ -297,61 +326,61 @@
         {% endif %}
 
         {% if display_events %}
-        <section class="date-calendar" aria-label="Календарь мероприятий">
+        <section class="date-calendar" aria-label="Календарь мероприятий" data-i18n-aria-label="calendar">
             <div class="calendar-top">
                 <p class="calendar-month" id="calendar-month"></p>
                 <div class="calendar-actions">
-                    <button class="calendar-nav" id="calendar-prev" type="button" aria-label="Предыдущие даты">‹</button>
-                    <button class="calendar-nav" id="calendar-next" type="button" aria-label="Следующие даты">›</button>
-                    <label class="calendar-picker-label" aria-label="Выбрать дату">
+                    <button class="calendar-nav" id="calendar-prev" type="button" aria-label="Предыдущие даты" data-i18n-aria-label="previous_dates">‹</button>
+                    <button class="calendar-nav" id="calendar-next" type="button" aria-label="Следующие даты" data-i18n-aria-label="next_dates">›</button>
+                    <label class="calendar-picker-label" aria-label="Выбрать дату" data-i18n-aria-label="choose_date">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
-                        <input id="calendar-picker" type="date" aria-label="Выбрать дату">
+                        <input id="calendar-picker" type="date" aria-label="Выбрать дату" data-i18n-aria-label="choose_date">
                     </label>
                 </div>
             </div>
             <div class="calendar-days" id="calendar-days">
-                <button class="calendar-all" id="calendar-all" type="button" aria-pressed="true">Все даты</button>
+                <button class="calendar-all" id="calendar-all" type="button" aria-pressed="true" data-i18n="all_dates">Все даты</button>
             </div>
         </section>
         {% endif %}
 
         <div class="toolbar">
-            <h1>Каталог мероприятий</h1>
+            <h1 data-i18n="catalog">Каталог мероприятий</h1>
             <button class="filter-toggle" id="filter-toggle" type="button"
                     aria-expanded="false" aria-controls="filters-panel">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"></path></svg>
-                <span>Фильтры</span>
+                <span data-i18n="filters">Фильтры</span>
                 <span class="filter-count" id="filter-count" aria-live="polite">{{ event_count }}</span>
             </button>
         </div>
 
-        <section class="filters" id="filters-panel" aria-label="Фильтры мероприятий" hidden>
+        <section class="filters" id="filters-panel" aria-label="Фильтры мероприятий" data-i18n-aria-label="filters" hidden>
             <label class="filter-field">
-                Категория
+                <span data-i18n="category">Категория</span>
                 <select id="filter-category">
-                    <option value="">Все категории</option>
+                    <option value="" data-i18n="all_categories">Все категории</option>
                     {% for category in categories %}
-                    <option value="{{ category }}">{{ category }}</option>
+                    <option value="{{ category }}" data-translate-term="{{ category }}">{{ category }}</option>
                     {% endfor %}
                 </select>
             </label>
             <label class="filter-field">
-                Место проведения
+                <span data-i18n="venue">Место проведения</span>
                 <select id="filter-venue">
-                    <option value="">Все места</option>
+                    <option value="" data-i18n="all_venues">Все места</option>
                     {% for venue in venues %}
-                    <option value="{{ venue }}">{{ venue }}</option>
+                    <option value="{{ venue }}" data-translate-term="{{ venue }}">{{ venue }}</option>
                     {% endfor %}
                 </select>
             </label>
-            <button class="filter-reset" id="filter-reset" type="button">Сбросить</button>
+            <button class="filter-reset" id="filter-reset" type="button" data-i18n="reset">Сбросить</button>
         </section>
 
         {% if display_events %}
         <div class="grid" id="event-grid">
             {% for event in display_events %}
             <article class="card event-card" data-category="{{ event.category }}" data-venue="{{ event.venue }}" data-date="{{ event.event_date[:10] }}">
-                <a class="event-card__details-link" href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии: {{ event.title }}"></a>
+                <a class="event-card__details-link" href="{{ url_for('main.event_detail_page', event_id=event.id) }}" aria-label="Подробнее о мероприятии" data-i18n-aria-label="event_details"></a>
                 <div class="poster {{ 'poster--curtain' if not event.poster_image else '' }}">
                     {% if event.poster_image %}
                     <img class="poster-photo" src="{{ url_for('static', filename=event.poster_image) }}" alt="" loading="lazy">
@@ -362,46 +391,68 @@
                 </div>
                 <div class="card-body">
                     <h2>{{ event.title }}</h2>
-                    <p class="meta">🗓 {{ event.event_date | ru_date }}</p>
+                    <p class="meta" data-local-date="{{ event.event_date }}">🗓 {{ event.event_date | ru_date }}</p>
                     <div class="card-footer">
                         {% if event.price == 0 %}
-                        <div class="price">Бесплатно</div>
+                        <div class="price" data-i18n="free">Бесплатно</div>
                         {% else %}
-                        <div class="price">от {{ event.price }} <small>сомони</small></div>
+                        <div class="price"><span data-i18n="from">от</span> {{ event.price }} <small data-i18n="currency">сомони</small></div>
                         {% endif %}
                     </div>
                 </div>
             </article>
             {% endfor %}
         </div>
-        <p class="empty filter-empty" id="filter-empty" role="status" hidden>По выбранным фильтрам мероприятий нет.</p>
+        <p class="empty filter-empty" id="filter-empty" role="status" data-i18n="no_filtered_events" hidden>По выбранным фильтрам мероприятий нет.</p>
         {% else %}
-        <p class="empty" id="filter-empty">Пока нет доступных мероприятий.</p>
+        <p class="empty" id="filter-empty" data-i18n="no_events">Пока нет доступных мероприятий.</p>
         {% endif %}
     </main>
 
     <footer class="site-footer">
         <div class="footer-grid">
-            <section class="footer-brand" aria-label="О сервисе SAHNA">
-                <h2>О сервисе</h2>
+            <section class="footer-brand" aria-label="О сервисе SAHNA" data-i18n-aria-label="about_service">
+                <h2 data-i18n="about_service">О сервисе</h2>
                 <strong>SAHNA</strong>
-                <p>Каталог мероприятий и билетов в Душанбе и Худжанде.</p>
+                <p data-i18n="catalog_description">Каталог мероприятий и билетов в Душанбе и Худжанде.</p>
             </section>
-            <nav class="footer-column" aria-label="Покупателям">
-                <h2>Покупателям</h2>
-                <a href="#event-grid">Все мероприятия</a>
-                <a href="#filter-toggle">Фильтры по категории и месту</a>
+            <nav class="footer-column" aria-label="Покупателям" data-i18n-aria-label="customers">
+                <h2 data-i18n="customers">Покупателям</h2>
+                <a href="#event-grid" data-i18n="all_events">Все мероприятия</a>
+                <a href="#filter-toggle" data-i18n="filter_by_category_and_venue">Фильтры по категории и месту</a>
             </nav>
-            <nav class="footer-column" aria-label="Организаторам">
-                <h2>Организаторам</h2>
-                <a href="{{ url_for('admin.login') }}">Админ-панель</a>
-                <a href="{{ url_for('admin.login') }}">Добавить мероприятие</a>
+            <nav class="footer-column" aria-label="Организаторам" data-i18n-aria-label="organizers">
+                <h2 data-i18n="organizers">Организаторам</h2>
+                <a href="{{ url_for('admin.login') }}" data-i18n="admin_panel">Админ-панель</a>
+                <a href="{{ url_for('admin.login') }}" data-i18n="add_event">Добавить мероприятие</a>
             </nav>
+            <section class="footer-contact" aria-label="Контакты" data-i18n-aria-label="contacts">
+                <h2 data-i18n="contacts">Контакты</h2>
+                <div class="footer-contact__item">
+                    <span class="footer-contact__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.58 2.8.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    </span>
+                    <div>
+                        <span class="footer-contact__label" data-i18n="support_phone">Телефон поддержки</span>
+                        <a href="tel:+992907528774">+992 90 752 87 74</a>
+                    </div>
+                </div>
+                <div class="footer-contact__item">
+                    <span class="footer-contact__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>
+                    </span>
+                    <div>
+                        <span class="footer-contact__label" data-i18n="contact_email">Почта</span>
+                        <a href="mailto:info@sahna.com">info@sahna.com</a>
+                    </div>
+                </div>
+            </section>
         </div>
         <div class="footer-bottom">
-            SAHNA · Мероприятия и билеты
+            <span data-i18n="site_footer">SAHNA · Мероприятия и билеты</span>
         </div>
     </footer>
+    <script src="{{ url_for('static', filename='js/language.js') }}"></script>
     <script>
         (() => {
             const toggle = document.getElementById("filter-toggle");
@@ -458,6 +509,68 @@
                         }, 4000);
                     };
 
+                    const pagination = document.getElementById("featured-pagination");
+                    let pagePositions = [];
+                    let paginationButtons = [];
+                    const updatePaginationState = () => {
+                        if (!pagePositions.length) return;
+                        let activeIndex = 0;
+                        let nearestDistance = Infinity;
+                        pagePositions.forEach((position, index) => {
+                            const distance = Math.abs(featuredTrack.scrollLeft - position);
+                            if (distance < nearestDistance) {
+                                nearestDistance = distance;
+                                activeIndex = index;
+                            }
+                        });
+                        paginationButtons.forEach((button, index) => {
+                            button.setAttribute("aria-pressed", String(index === activeIndex));
+                        });
+                    };
+                    const updatePaginationLabels = () => {
+                        paginationButtons.forEach((button, index) => {
+                            button.setAttribute(
+                                "aria-label",
+                                window.SahnaI18n.t("go_to_featured_slide", { number: index + 1 }),
+                            );
+                        });
+                    };
+                    const buildPagination = () => {
+                        if (!pagination) return;
+                        const gap = parseFloat(getComputedStyle(featuredTrack).columnGap) || 0;
+                        const slideStep = featuredSlides[0].getBoundingClientRect().width + gap;
+                        const maxScroll = Math.max(0, featuredTrack.scrollWidth - featuredTrack.clientWidth);
+                        const maxSlideIndex = Math.max(0, Math.round(maxScroll / slideStep));
+                        const pageCount = Math.min(7, maxSlideIndex + 1);
+                        const positions = Array.from({ length: pageCount }, (_, index) => {
+                            if (index === pageCount - 1) return maxScroll;
+                            const slideIndex = Math.round(index * maxSlideIndex / (pageCount - 1));
+                            return Math.min(maxScroll, slideIndex * slideStep);
+                        });
+
+                        pagePositions = positions;
+                        pagination.replaceChildren();
+                        paginationButtons = positions.map((position) => {
+                            const button = document.createElement("button");
+                            button.type = "button";
+                            button.className = "featured-dot";
+                            button.setAttribute("aria-pressed", "false");
+                            button.addEventListener("click", () => {
+                                pauseAutoplay();
+                                animateScrollTo(position);
+                                resumeTimer = window.setTimeout(startAutoplay, 5000);
+                            });
+                            pagination.append(button);
+                            return button;
+                        });
+                        updatePaginationLabels();
+                        updatePaginationState();
+                    };
+
+                    buildPagination();
+                    featuredTrack.addEventListener("scroll", updatePaginationState, { passive: true });
+                    window.addEventListener("resize", buildPagination);
+                    window.addEventListener("sahna-language-change", updatePaginationLabels);
                     featuredTrack.addEventListener("pointerdown", pauseAutoplay);
                     featuredTrack.addEventListener("pointerup", startAutoplay);
                     featuredTrack.addEventListener("pointercancel", startAutoplay);
@@ -476,11 +589,8 @@
             const calendarNext = document.getElementById("calendar-next");
             const calendarPicker = document.getElementById("calendar-picker");
 
-            const monthNames = [
-                "январь", "февраль", "март", "апрель", "май", "июнь",
-                "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь",
-            ];
-            const weekdayNames = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+            const monthNames = () => window.SahnaI18n.t("months");
+            const weekdayNames = () => window.SahnaI18n.t("weekdays");
             const eventDates = new Set(cards.map((card) => card.dataset.date));
             let selectedDate = null;
 
@@ -528,15 +638,20 @@
             const renderCalendar = () => {
                 if (!calendar || !calendarMonth || !calendarPicker) return;
 
+                const months = monthNames();
+                const weekdays = weekdayNames();
                 Array.from(calendar.querySelectorAll(".calendar-day")).forEach((day) => day.remove());
 
                 const endDate = addDays(windowStart, 13);
                 if (windowStart.getMonth() === endDate.getMonth()) {
-                    calendarMonth.textContent = `${monthNames[windowStart.getMonth()].charAt(0).toUpperCase()}${monthNames[windowStart.getMonth()].slice(1)} ${windowStart.getFullYear()}`;
+                    const month = months[windowStart.getMonth()];
+                    calendarMonth.textContent = `${month.charAt(0).toLocaleUpperCase(window.SahnaI18n.locale)}${month.slice(1)} ${windowStart.getFullYear()}`;
                 } else {
+                    const startMonth = months[windowStart.getMonth()];
+                    const endMonth = months[endDate.getMonth()];
                     calendarMonth.textContent =
-                        `${monthNames[windowStart.getMonth()].charAt(0).toUpperCase()}${monthNames[windowStart.getMonth()].slice(1)} — ` +
-                        `${monthNames[endDate.getMonth()]} ${endDate.getFullYear()}`;
+                        `${startMonth.charAt(0).toLocaleUpperCase(window.SahnaI18n.locale)}${startMonth.slice(1)} — ` +
+                        `${endMonth} ${endDate.getFullYear()}`;
                 }
 
                 for (let offset = 0; offset < 14; offset += 1) {
@@ -546,7 +661,7 @@
                     button.type = "button";
                     button.className = "calendar-day";
                     button.dataset.date = value;
-                    button.setAttribute("aria-label", `${date.getDate()} ${monthNames[date.getMonth()]}`);
+                    button.setAttribute("aria-label", window.SahnaI18n.formatDate(formatDate(date), { dateOnly: true }));
                     button.setAttribute("aria-pressed", String(value === selectedDate));
                     if (value === formatDate(today)) button.classList.add("is-today");
                     if (eventDates.has(value)) button.classList.add("has-events");
@@ -556,7 +671,7 @@
                     number.textContent = String(date.getDate());
                     const weekday = document.createElement("span");
                     weekday.className = "calendar-day__weekday";
-                    weekday.textContent = weekdayNames[date.getDay()];
+                    weekday.textContent = weekdays[date.getDay()];
                     button.append(number, weekday);
 
                     button.addEventListener("click", () => {
@@ -577,6 +692,7 @@
                     if (calendarPicker) calendarPicker.value = "";
                     renderCalendar();
                     applyFilters();
+                    window.addEventListener("sahna-language-change", renderCalendar);
                 });
             }
             if (calendarPrev) {

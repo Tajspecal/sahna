@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Билет {{ ticket.ticket_code }} | SAHNA</title>
+    <title data-i18n="ticket_title" data-i18n-values='{{ {"code": ticket.ticket_code} | tojson }}'>Билет {{ ticket.ticket_code }} | SAHNA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -128,6 +128,7 @@
         .button:hover { filter: brightness(1.12); }
 
         @media (max-width: 720px) {
+            body { padding-top: 60px; }
             .pass { grid-template-columns: 1fr; }
             .main { border-radius: 22px 22px 0 0; }
             .stub { border-radius: 0 0 22px 22px; }
@@ -157,25 +158,25 @@
 </head>
 <body>
     <a class="logo" href="{{ url_for('main.index') }}">SAHNA</a>
-    <p class="success">✓ Место оплачено. Сохраните этот билет.</p>
+    <p class="success" data-i18n="ticket_paid">✓ Место оплачено. Сохраните этот билет.</p>
 
     <main class="pass">
         <section class="main">
             <div class="band">
-                <span>Электронный билет</span>
-                <span>{{ ticket.category }}</span>
+                <span data-i18n="electronic_ticket">Электронный билет</span>
+                <span data-translate-term="{{ ticket.category }}">{{ ticket.category }}</span>
             </div>
             <div class="content">
                 <h1>{{ ticket.title }}</h1>
                 <dl>
-                    <div><dt>Площадка</dt><dd>{{ ticket.venue }}</dd></div>
-                    <div><dt>Дата и время</dt><dd>{{ ticket.event_date | ru_date }}</dd></div>
-                    <div><dt>Длительность</dt><dd>{{ ticket.duration_minutes | duration_label }}</dd></div>
-                    <div><dt>Возрастное ограничение</dt><dd>{% if ticket.age_limit is not none %}{{ ticket.age_limit }}+{% else %}Не указано{% endif %}</dd></div>
-                    <div class="short"><dt>Ряд</dt><dd>{{ ticket.row_num }}</dd></div>
-                    <div class="short"><dt>Место</dt><dd>{{ ticket.seat_num }}</dd></div>
-                    <div class="short paid"><dt>Сумма оплаты</dt><dd>{{ ticket.price }} сомони</dd></div>
-                    <div class="wide"><dt>Покупатель</dt><dd>{{ ticket.buyer_name }}</dd></div>
+                    <div><dt data-i18n="venue">Площадка</dt><dd data-translate-term="{{ ticket.venue }}">{{ ticket.venue }}</dd></div>
+                    <div><dt data-i18n="date_time">Дата и время</dt><dd data-local-date="{{ ticket.event_date }}">{{ ticket.event_date | ru_date }}</dd></div>
+                    <div><dt data-i18n="duration">Длительность</dt><dd data-duration-minutes="{{ ticket.duration_minutes or 0 }}">{{ ticket.duration_minutes | duration_label }}</dd></div>
+                    <div><dt data-i18n="age_restriction">Возрастное ограничение</dt><dd>{% if ticket.age_limit is not none %}{{ ticket.age_limit }}+{% else %}<span data-i18n="age_not_specified">Не указано</span>{% endif %}</dd></div>
+                    <div class="short"><dt data-i18n="row_label">Ряд</dt><dd>{{ ticket.row_num }}</dd></div>
+                    <div class="short"><dt data-i18n="seat_label">Место</dt><dd>{{ ticket.seat_num }}</dd></div>
+                    <div class="short paid"><dt data-i18n="amount_paid">Сумма оплаты</dt><dd data-money-amount="{{ ticket.price }}">{{ ticket.price }} сомони</dd></div>
+                    <div class="wide"><dt data-i18n="buyer">Покупатель</dt><dd>{{ ticket.buyer_name }}</dd></div>
                 </dl>
             </div>
         </section>
@@ -183,17 +184,18 @@
         <div class="tear" aria-hidden="true"></div>
 
         <aside class="stub">
-            <span class="stub-label">Код билета</span>
+            <span class="stub-label" data-i18n="ticket_code">Код билета</span>
             <strong class="code">{{ ticket.ticket_code }}</strong>
-            <img class="ticket-qr" src="{{ url_for('main.ticket_qr', ticket_uuid=ticket.ticket_uuid) }}" alt="QR-код билета">
-            <span class="stub-seat">Ряд {{ ticket.row_num }} · Место {{ ticket.seat_num }}</span>
-            <p class="stub-note">Назовите или покажите этот код на входе в зал.</p>
+            <img class="ticket-qr" src="{{ url_for('main.ticket_qr', ticket_uuid=ticket.ticket_uuid) }}" alt="QR-код билета" data-i18n-alt="qr_code">
+            <span class="stub-seat"><span data-i18n="row_label">Ряд</span> {{ ticket.row_num }} · <span data-i18n="seat_label">Место</span> {{ ticket.seat_num }}</span>
+            <p class="stub-note" data-i18n="ticket_note">Назовите или покажите этот код на входе в зал.</p>
         </aside>
     </main>
 
     <div class="actions">
-        <button type="button" class="button" onclick="window.print()">Распечатать билет</button>
-        <a class="button button--ghost" href="{{ url_for('main.index') }}">Вернуться к афише</a>
+        <button type="button" class="button" onclick="window.print()" data-i18n="print_ticket">Распечатать билет</button>
+        <a class="button button--ghost" href="{{ url_for('main.index') }}" data-i18n="return_to_catalog">Вернуться к афише</a>
     </div>
+    <script src="{{ url_for('static', filename='js/language.js') }}"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ event.title }} — выбор места | SAHNA</title>
+    <title data-i18n="seat_page_title" data-i18n-values='{{ {"title": event.title} | tojson }}'>{{ event.title }} — выбор места | SAHNA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,74 +18,74 @@
     }
     </script>
 </head>
-<body>
+<body data-page="seats">
     <main>
         <div class="layout">
-            <section class="hall" id="hall" aria-label="3D-схема зала">
+            <section class="hall" id="hall" aria-label="3D-схема зала" data-i18n-aria-label="hall_3d">
                 <div class="tooltip" id="tooltip" hidden></div>
                 <div class="toast" id="toast" role="status" hidden></div>
-                <div class="overlay" id="overlay">Загружаем 3D-зал…</div>
-                <nav class="view-toolbar" id="view-toolbar" aria-label="Ракурс зала">
+                <div class="overlay" id="overlay" data-i18n="loading_hall">Загружаем 3D-зал…</div>
+                <nav class="view-toolbar" id="view-toolbar" aria-label="Ракурс зала" data-i18n-aria-label="camera_view">
                     <button class="view-button is-active" type="button" data-camera-view="hall" aria-pressed="true">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
-                        Выбрать по виду
+                        <span data-i18n="view_from_seats">Выбрать по виду</span>
                     </button>
-                    <button class="view-button" type="button" data-camera-view="overview" aria-pressed="false">Зал</button>
-                    <button class="view-button" type="button" data-camera-view="top" aria-pressed="false">Сверху</button>
-                    <button class="view-button" type="button" data-camera-view="side" aria-pressed="false">Сбоку</button>
-                    <button class="view-button" type="button" data-camera-view="stage" aria-pressed="false">Со сцены</button>
+                    <button class="view-button" type="button" data-camera-view="overview" aria-pressed="false" data-i18n="hall">Зал</button>
+                    <button class="view-button" type="button" data-camera-view="top" aria-pressed="false" data-i18n="from_above">Сверху</button>
+                    <button class="view-button" type="button" data-camera-view="side" aria-pressed="false" data-i18n="from_side">Сбоку</button>
+                    <button class="view-button" type="button" data-camera-view="stage" aria-pressed="false" data-i18n="from_stage">Со сцены</button>
                 </nav>
-                <div class="view-controls" aria-label="Управление камерой">
-                    <button type="button" id="fullscreen-toggle" aria-label="Полный экран" title="Полный экран">⛶</button>
-                    <button type="button" id="zoom-in" aria-label="Приблизить" title="Приблизить">+</button>
-                    <button type="button" id="zoom-out" aria-label="Отдалить" title="Отдалить">−</button>
-                    <button type="button" id="reset-view" aria-label="Сбросить вид" title="Сбросить вид">↻</button>
+                <div class="view-controls" aria-label="Управление камерой" data-i18n-aria-label="camera_controls">
+                    <button type="button" id="fullscreen-toggle" aria-label="Полный экран" title="Полный экран" data-i18n-aria-label="fullscreen" data-i18n-title="fullscreen">⛶</button>
+                    <button type="button" id="zoom-in" aria-label="Приблизить" title="Приблизить" data-i18n-aria-label="zoom_in" data-i18n-title="zoom_in">+</button>
+                    <button type="button" id="zoom-out" aria-label="Отдалить" title="Отдалить" data-i18n-aria-label="zoom_out" data-i18n-title="zoom_out">−</button>
+                    <button type="button" id="reset-view" aria-label="Сбросить вид" title="Сбросить вид" data-i18n-aria-label="reset_view" data-i18n-title="reset_view">↻</button>
                 </div>
-                <div class="price-legend price-legend--hud" aria-label="Цвета и цены мест">
-                    <p aria-label="Задние, ряды {{ price_ranges.back }}: {{ event.price }} сомони">
+                <div class="price-legend price-legend--hud" aria-label="Цвета и цены мест" data-i18n-aria-label="seat_prices">
+                    <p aria-label="Задние, ряды {{ price_ranges.back }}: {{ event.price }} сомони" data-i18n-aria-label="price_rear_label" data-i18n-values='{{ {"rows": price_ranges.back, "price": event.price} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--back" aria-hidden="true"></i>
-                        <strong>{{ event.price }} сомони</strong>
+                        <strong data-money-amount="{{ event.price }}">{{ event.price }} сомони</strong>
                     </p>
-                    <p aria-label="Средние, ряды {{ price_ranges.middle }}: {{ event.price_middle }} сомони">
+                    <p aria-label="Средние, ряды {{ price_ranges.middle }}: {{ event.price_middle }} сомони" data-i18n-aria-label="price_middle_label" data-i18n-values='{{ {"rows": price_ranges.middle, "price": event.price_middle} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--middle" aria-hidden="true"></i>
-                        <strong>{{ event.price_middle }} сомони</strong>
+                        <strong data-money-amount="{{ event.price_middle }}">{{ event.price_middle }} сомони</strong>
                     </p>
-                    <p aria-label="Элитные, ряды {{ price_ranges.front }}: {{ event.price_front }} сомони">
+                    <p aria-label="Элитные, ряды {{ price_ranges.front }}: {{ event.price_front }} сомони" data-i18n-aria-label="price_elite_label" data-i18n-values='{{ {"rows": price_ranges.front, "price": event.price_front} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--elite" aria-hidden="true"></i>
-                        <strong>{{ event.price_front }} сомони</strong>
+                        <strong data-money-amount="{{ event.price_front }}">{{ event.price_front }} сомони</strong>
                     </p>
                 </div>
             </section>
 
             <aside class="panel" id="ticket-panel">
                 <div class="panel-head">
-                    <h2>Ваш билет</h2>
+                    <h2 data-i18n="your_ticket">Ваш билет</h2>
                     <div class="panel-actions">
-                        <button type="button" class="panel-expand" id="panel-expand" aria-expanded="false">Развернуть</button>
-                        <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть билет и выйти из кресла">×</button>
+                        <button type="button" class="panel-expand" id="panel-expand" aria-expanded="false" data-i18n="expand">Развернуть</button>
+                        <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть билет и выйти из кресла" data-i18n-aria-label="close_ticket">×</button>
                     </div>
                 </div>
                 <p class="event-name">
-                    {{ event.title }} · {{ event.duration_minutes | duration_label }} ·
-                    {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Возраст не указан{% endif %}
+                    {{ event.title }} · <span data-duration-minutes="{{ event.duration_minutes or 0 }}">{{ event.duration_minutes | duration_label }}</span> ·
+                    {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}<span data-i18n="age_not_specified">Возраст не указан</span>{% endif %}
                 </p>
 
                 {% if error %}
-                <div class="error" role="alert">{{ error }}</div>
+                <div class="error" role="alert" data-server-message="{{ error }}">{{ error }}</div>
                 {% endif %}
 
                 <div class="selected-seats" id="selected-seats" aria-live="polite"></div>
                 <p class="choice-note" id="choice-note">
                     {% if seats | selectattr('is_booked', 'equalto', 0) | list %}
-                    Нажмите на свободное кресло в зале.
+                    <span data-i18n="select_free_seat">Нажмите на свободное кресло в зале.</span>
                     {% else %}
-                    Все места на это мероприятие заняты.
+                    <span data-i18n="all_seats_occupied">Все места на это мероприятие заняты.</span>
                     {% endif %}
                 </p>
-                <button type="button" class="seat-exit" id="seat-exit" hidden>Очистить выбор</button>
+                <button type="button" class="seat-exit" id="seat-exit" hidden data-i18n="clear_selection">Очистить выбор</button>
 
                 <div class="total">
-                    <span>Итого</span>
+                    <span data-i18n="total">Итого</span>
                     <strong id="ticket-price">0 сомони</strong>
                 </div>
 
@@ -93,42 +93,42 @@
                     <form id="booking-form">
                         <input type="hidden" name="seat_ids" id="seat-ids">
 
-                        <label for="buyer-name">Ваше имя</label>
+                        <label for="buyer-name" data-i18n="buyer_name">Ваше имя</label>
                         <input type="text" id="buyer-name" name="buyer_name" value="{{ form.name }}"
-                               minlength="2" maxlength="60" autocomplete="name" placeholder="Например, Фаррух" required>
+                               minlength="2" maxlength="60" autocomplete="name" placeholder="Например, Фаррух" data-i18n-placeholder="name_placeholder" required>
 
-                        <label for="buyer-phone">Номер телефона</label>
+                        <label for="buyer-phone" data-i18n="phone_number">Номер телефона</label>
                         <input type="tel" id="buyer-phone" name="buyer_phone" value="{{ form.phone }}"
                                maxlength="25" autocomplete="tel" inputmode="tel" placeholder="+992 90 123 45 67" required>
 
-                        <label for="buyer-email">Электронная почта (Email)</label>
+                        <label for="buyer-email" data-i18n="email">Электронная почта (Email)</label>
                         <input type="email" id="buyer-email" name="buyer_email"
                                maxlength="254" autocomplete="email" placeholder="name@example.com" required>
 
-                        <button type="submit" class="buy" id="buy-button" disabled>Купить билет(ы)</button>
+                        <button type="submit" class="buy" id="buy-button" disabled data-i18n="buy_tickets">Купить билет(ы)</button>
                     </form>
                 </div>
             </aside>
 
             <div class="payment-modal" id="payment-modal" hidden>
                 <div class="payment-card" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-                    <button type="button" class="payment-close" id="payment-close" aria-label="Закрыть">×</button>
+                    <button type="button" class="payment-close" id="payment-close" aria-label="Закрыть" data-i18n-aria-label="close">×</button>
                     <div class="payment-provider">Корти Милли · Alif · DC</div>
-                    <h2 id="payment-title">Тестовая оплата</h2>
+                    <h2 id="payment-title" data-i18n="test_payment">Тестовая оплата</h2>
                     <p class="payment-event" id="payment-event"></p>
                     <div class="test-card-fields">
-                        <label>Номер карты
+                        <label><span data-i18n="card_number">Номер карты</span>
                             <input type="text" id="test-card-number" autocomplete="cc-number" value="8600 0000 0000 0000">
                         </label>
-                        <label>Срок
+                        <label><span data-i18n="expiry">Срок</span>
                             <input type="text" id="test-card-expiry" autocomplete="cc-exp" value="12/30">
                         </label>
-                        <label>CVV
+                        <label><span data-i18n="cvv">CVV</span>
                             <input type="password" id="test-card-cvv" autocomplete="cc-csc" value="123">
                         </label>
                     </div>
-                    <button type="button" class="payment-fill" id="payment-fill">Заполнить тестовой картой</button>
-                    <button type="button" class="payment-pay" id="payment-pay">Оплатить</button>
+                    <button type="button" class="payment-fill" id="payment-fill" data-i18n="fill_test_card">Заполнить тестовой картой</button>
+                    <button type="button" class="payment-pay" id="payment-pay" data-i18n="pay">Оплатить</button>
                     <p class="payment-status" id="payment-status" role="status"></p>
                     <div class="paid-tickets" id="paid-tickets"></div>
                 </div>
@@ -147,6 +147,7 @@
     } | tojson }}</script>
     <script type="application/json" id="seats-data">{{ seats | tojson }}</script>
 
+    <script src="{{ url_for('static', filename='js/language.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='js/event.js') }}"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ event.title }} — SAHNA</title>
+    <title data-i18n="event_title" data-i18n-values='{{ {"title": event.title} | tojson }}'>{{ event.title }} — SAHNA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -12,14 +12,14 @@
 <body>
     <header class="detail-header">
         <a class="detail-logo" href="{{ url_for('main.index') }}">SAHNA</a>
-        <a class="detail-back" href="{{ url_for('main.index') }}">← Все мероприятия</a>
+        <a class="detail-back" href="{{ url_for('main.index') }}" data-i18n="back_to_events">← Все мероприятия</a>
     </header>
 
     <main class="detail-main">
-        <nav class="breadcrumbs" aria-label="Навигационная цепочка">
-            <a href="{{ url_for('main.index') }}">Главная</a>
+        <nav class="breadcrumbs" aria-label="Навигационная цепочка" data-i18n-aria-label="breadcrumbs">
+            <a href="{{ url_for('main.index') }}" data-i18n="home">Главная</a>
             <span aria-hidden="true">·</span>
-            <span>{{ event.category }}</span>
+            <span data-translate-term="{{ event.category }}">{{ event.category }}</span>
             <span aria-hidden="true">·</span>
             <span aria-current="page">{{ event.title }}</span>
         </nav>
@@ -27,7 +27,7 @@
         <section class="event-overview" aria-labelledby="event-title">
             <div class="event-poster {{ 'event-poster--placeholder' if not event.poster_image else '' }}">
                 {% if event.poster_image %}
-                <img src="{{ url_for('static', filename=event.poster_image) }}" alt="Афиша мероприятия «{{ event.title }}»">
+                <img src="{{ url_for('static', filename=event.poster_image) }}" alt="Афиша мероприятия «{{ event.title }}»" data-i18n-alt="event_poster" data-i18n-values='{{ {"title": event.title} | tojson }}'>
                 {% else %}
                 <span>SAHNA</span>
                 {% endif %}
@@ -37,65 +37,60 @@
             </div>
 
             <div class="event-overview__content">
-                <p class="event-category">{{ event.category }}</p>
+                <p class="event-category" data-translate-term="{{ event.category }}">{{ event.category }}</p>
                 <h1 id="event-title">{{ event.title }}</h1>
                 <div class="event-facts">
                     <div>
-                        <span>Продолжительность</span>
-                        <strong>
-                            {% if event.duration_minutes %}
-                            {{ event.duration_minutes | duration_label }}
-                            {% else %}
-                            Не указана
-                            {% endif %}
-                        </strong>
+                        <span data-i18n="duration">Продолжительность</span>
+                        <strong data-duration-minutes="{{ event.duration_minutes or 0 }}">{{ event.duration_minutes | duration_label }}</strong>
                     </div>
                     <div>
-                        <span>Возрастное ограничение</span>
+                        <span data-i18n="age_restriction">Возрастное ограничение</span>
                         <strong>
-                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}Не указано{% endif %}
+                            {% if event.age_limit is not none %}{{ event.age_limit }}+{% else %}<span data-i18n="age_not_specified">Не указано</span>{% endif %}
                         </strong>
                     </div>
                 </div>
 
                 <div class="price-callout">
                     <span>
-                        {% if event.price == 0 %}Бесплатно{% else %}Билеты от {{ event.price }} сомони{% endif %}
+                        {% if event.price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="tickets_from" data-i18n-values='{{ {"price": event.price} | tojson }}'>Билеты от {{ event.price }} сомони</span>{% endif %}
                     </span>
-                    <a class="primary-button" href="{{ url_for('main.event_page', event_id=event.id) }}">Выбрать место</a>
+                    <a class="primary-button" href="{{ url_for('main.event_page', event_id=event.id) }}" data-i18n="choose_seat">Выбрать место</a>
                 </div>
             </div>
         </section>
 
-        <section class="event-schedule" aria-label="Дата и место проведения">
+        <section class="event-schedule" aria-label="Дата и место проведения" data-i18n-aria-label="event_schedule">
             <div class="schedule-heading">
-                <h2>{{ event.event_date | ru_date }}</h2>
+                <h2 data-local-date="{{ event.event_date }}">{{ event.event_date | ru_date }}</h2>
                 <span aria-hidden="true">⌃</span>
             </div>
             <div class="schedule-row">
                 <div class="schedule-venue">
-                    <strong>{{ event.venue }}</strong>
-                    <span>{{ event.category }}</span>
+                    <strong data-translate-term="{{ event.venue }}">{{ event.venue }}</strong>
+                    <span data-translate-term="{{ event.category }}">{{ event.category }}</span>
                 </div>
                 <div class="schedule-time">
-                    <span>Начало</span>
+                    <span data-i18n="start_time">Начало</span>
                     <time datetime="{{ event.event_date | replace(' ', 'T') }}">{{ event.event_date.split(' ')[1] }}</time>
                 </div>
                 <div class="schedule-price">
-                    {% if event.price == 0 %}Бесплатно{% else %}от {{ event.price }} сомони{% endif %}
+                    {% if event.price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="from">от</span> <span data-money-amount="{{ event.price }}">{{ event.price }} сомони</span>{% endif %}
                 </div>
             </div>
         </section>
 
         <section class="event-about" aria-labelledby="event-about-title">
-            <h2 id="event-about-title">О мероприятии</h2>
-            <p>«{{ event.title }}» — мероприятие категории «{{ event.category }}».</p>
-            <p>Дата, место проведения и стоимость билетов указаны выше. Для оформления билета перейдите к выбору места.</p>
+            <h2 id="event-about-title" data-i18n="about_event">О мероприятии</h2>
+            <p data-i18n="event_summary" data-i18n-values='{{ {"title": event.title, "category": event.category} | tojson }}'>«{{ event.title }}» — мероприятие категории «{{ event.category }}».</p>
+            <p data-i18n="event_description">Дата, место проведения и стоимость билетов указаны выше. Для оформления билета перейдите к выбору места.</p>
         </section>
     </main>
 
     <footer class="detail-footer">
-        <a href="{{ url_for('main.index') }}">SAHNA · Мероприятия и билеты</a>
+        <a href="{{ url_for('main.index') }}" data-i18n="site_footer">SAHNA · Мероприятия и билеты</a>
     </footer>
+    <script src="{{ url_for('static', filename='js/language.js') }}"></script>
 </body>
 </html>

@@ -160,6 +160,41 @@ class TicketonCatalogTests(unittest.TestCase):
         self.assertIn(f'href="/event/{event_id}"', detail_html)
         self.assertEqual(detail_html.count(">Выбрать место</a>"), 1)
 
+    def test_language_flags_only_appear_on_the_catalog_page(self):
+        db = connect_db(self.app.config["DATABASE_PATH"])
+        try:
+            event = db.execute("SELECT id FROM events ORDER BY id LIMIT 1").fetchone()
+            seats = fetch_seats(db, event["id"])
+        finally:
+            db.close()
+
+        free_seat = next(seat for seat in seats if seat["is_booked"] == 0)
+        ticket_redirect = self.client.post(
+            f"/event/{event['id']}",
+            data={
+                "seat_id": str(free_seat["id"]),
+                "buyer_name": "Покупатель",
+                "buyer_phone": "+992 90 123 45 67",
+            },
+        )
+        self.assertEqual(ticket_redirect.status_code, 303)
+
+        responses = [
+            self.client.get(f"/events/{event['id']}"),
+            self.client.get(f"/event/{event['id']}"),
+            self.client.get(ticket_redirect.headers["Location"]),
+        ]
+        catalog_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('data-language-option="ru"', catalog_html)
+        self.assertIn('data-language-option="tg"', catalog_html)
+        self.assertIn('data-language-option="en"', catalog_html)
+        self.assertEqual(catalog_html.count('class="language-flag"'), 3)
+
+        for response in responses:
+            html = response.get_data(as_text=True)
+            self.assertNotIn("data-language-option=", html)
+            self.assertIn("/static/js/language.js", html)
+
     def test_ticketon_import_is_idempotent(self):
         init_db(self.app.config["DATABASE_PATH"])
         db = connect_db(self.app.config["DATABASE_PATH"])

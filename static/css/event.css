@@ -140,8 +140,9 @@
         .panel {
             position: fixed;
             z-index: 20;
-            top: 18px;
-            right: 18px;
+            top: 64px;
+            right: auto;
+            left: 18px;
             width: min(300px, calc(100vw - 36px));
             max-height: min(78vh, 640px);
             overflow-y: auto;
@@ -160,7 +161,7 @@
         .panel.is-open { transform: translateX(0); opacity: 1; pointer-events: auto; }
         .panel.is-expanded {
             width: min(440px, calc(100vw - 36px));
-            max-height: min(92vh, 820px);
+            max-height: min(calc(100vh - 76px), 820px);
         }
         .panel:not(.is-expanded) { max-height: min(45vh, 340px); }
         .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -408,16 +409,39 @@
             .view-controls { top: 8px; right: 8px; gap: 5px; }
             .view-controls button { width: 38px; height: 38px; border-radius: 10px; }
             .panel {
-                top: 12px;
-                right: 12px;
-                width: min(250px, calc(100vw - 48px));
-                max-height: 77vh;
-                padding: 12px;
+                top: 60px;
+                right: auto;
+                left: 8px;
+                width: min(210px, calc(100vw - 32px));
+                max-height: 40dvh;
+                padding: 9px;
+                display: flex;
+                flex-direction: column;
                 transform: translateX(calc(100% + 24px));
             }
             .panel.is-open { transform: translateX(0); }
+            .panel:not(.is-expanded) { max-height: min(40dvh, 280px); }
+            .panel-head { order: 0; gap: 6px; margin-bottom: 6px; }
+            .panel h2 { font-size: 18px; }
+            .panel-actions { gap: 5px; }
+            .panel-expand { min-height: 28px; padding: 0 8px; font-size: 10px; }
+            .panel-close { width: 28px; height: 28px; font-size: 18px; }
+            .panel > #selected-seats { order: 1; }
+            .panel > .total { order: 2; }
+            .panel > :not(.panel-head):not(.total):not(#selected-seats) { order: 3; }
+            .panel:not(.is-expanded) > :not(.panel-head):not(.total):not(#selected-seats) { display: none; }
+            .event-name { margin-bottom: 6px; font-size: 10px; }
+            .selected-seats { gap: 3px; max-height: 100px; }
+            .selected-seat-row { gap: 4px; padding: 5px; font-size: 10px; }
+            .panel:not(.is-expanded) .selected-seats { max-height: 52px; overflow-y: auto; }
+            .panel:not(.is-expanded) .selected-seat-row { display: flex; justify-content: flex-start; gap: 10px; padding: 3px 4px; border: 0; background: transparent; font-size: 11px; }
+            .panel:not(.is-expanded) .selected-seat-row > span:nth-of-type(3),
+            .panel:not(.is-expanded) .selected-seat-row > .remove-seat { display: none; }
+            .choice-note { margin-top: 4px; font-size: 10px; }
+            .total { margin: 6px 0 8px; padding: 6px 0; font-size: 12px; }
+            .total strong { font-size: 15px; }
             .panel.is-expanded {
                 width: calc(100vw - 24px);
-                max-height: calc(100vh - 24px);
+                max-height: calc(100dvh - 72px);
             }
         }
