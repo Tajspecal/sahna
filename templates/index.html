@@ -60,19 +60,6 @@
             text-shadow: 0 0 42px rgba(214, 164, 94, .4);
         }
         .slogan { max-width: 640px; margin: 4px auto 0; color: #e8ded8; font: 600 clamp(15px, 2vw, 20px)/1.25 var(--serif); }
-        .stage-label {
-            display: inline-block;
-            margin-top: 8px;
-            padding: 4px 10px;
-            border: 1px solid rgba(214, 164, 94, .5);
-            border-radius: 999px;
-            background: rgba(16, 9, 10, .72);
-            color: var(--accent);
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: .13em;
-            text-transform: uppercase;
-        }
         .featured { position: relative; width: min(1420px, calc(100% - clamp(36px, 6vw, 88px))); margin: 20px auto 24px; }
         .featured-track { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
         .featured-track::-webkit-scrollbar { display: none; }
@@ -193,7 +180,7 @@
         .footer-contact__item a { color: var(--text); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
         .footer-contact__item a:hover { color: var(--accent); }
         .footer-bottom { width: min(1420px, 100%); margin: 34px auto 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-        @media (max-width: 700px) {
+        @media (max-width: 900px) {
             body::before, body::after { display: none; }
             .feature-slide { background: var(--bg); }
             .poster--curtain { background: var(--card); }
@@ -217,7 +204,8 @@
             .featured-pagination { bottom: 8px; padding: 2px 3px; }
             .featured-dot { width: 20px; height: 24px; flex-basis: 20px; }
             .featured-dot[aria-pressed="true"]::before { width: 18px; }
-            .event-shelves { margin-bottom: 24px; }
+            main { width: 100%; padding-inline: 12px; }
+            .event-shelves { width: 100%; margin-bottom: 24px; padding-inline: 0; }
             .event-shelf__heading h2 { font-size: 20px; }
             .event-shelf__track { gap: 10px; }
             .shelf-card { flex-basis: 145px; }
@@ -272,7 +260,6 @@
         <div class="stage">
             <a class="logo" href="{{ url_for('main.index') }}">SAHNA</a>
             <p class="slogan" data-i18n="slogan">Саҳна — ҳамаи консертҳо ва намоишномаҳои театрӣ дар як ҷо</p>
-            <span class="stage-label" data-i18n="stage_label">Выберите своё мероприятие</span>
         </div>
     </header>
 
