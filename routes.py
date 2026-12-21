@@ -18,6 +18,7 @@ from database import (
     ReservationUnavailable,
     book_seat,
     complete_reservation,
+    discounted_seat_price,
     fetch_event,
     fetch_seats,
     fetch_reservation,
@@ -52,6 +53,10 @@ def index():
     for event in events:
         display_event = dict(event)
         display_event["is_ticketon"] = event["poster_image"] in ticketon_posters
+        display_event["discounted_price"] = discounted_seat_price(
+            event["price"],
+            event["discount_percent"],
+        )
         display_events.append(display_event)
     display_events.sort(key=lambda event: event["event_date"])
     popular_categories = {"Концерт", "Шоу", "Досуг и развлечения"}
@@ -113,6 +118,17 @@ def event_page(event_id):
                 return redirect(url_for("main.ticket_page", ticket_code=code), code=303)
 
     venue_layout = VENUE_LAYOUTS[event["venue"]]
+    discounted_prices = {
+        "back": discounted_seat_price(event["price"], event["discount_percent"]),
+        "middle": discounted_seat_price(
+            event["price_middle"],
+            event["discount_percent"],
+        ),
+        "front": discounted_seat_price(
+            event["price_front"],
+            event["discount_percent"],
+        ),
+    }
     page = render_template(
         "event.html",
         event=event,
@@ -123,6 +139,7 @@ def event_page(event_id):
         room_width=venue_layout["room_width"],
         stage_width=venue_layout["stage_width"],
         split_rows=venue_layout["split_rows"],
+        discounted_prices=discounted_prices,
         price_ranges={
             "back": f"{venue_layout['middle_row_end'] + 1}–{len(venue_layout['row_seat_counts'])}",
             "middle": f"{venue_layout['front_row_end'] + 1}–{venue_layout['middle_row_end']}",
@@ -308,7 +325,11 @@ def ticket_qr(ticket_uuid):
 
 @main.route("/events/<int:event_id>")
 def event_detail_page(event_id):
-    event = fetch_event(get_db(), event_id)
+    event = dict(fetch_event(get_db(), event_id))
+    event["discounted_price"] = discounted_seat_price(
+        event["price"],
+        event["discount_percent"],
+    )
     return render_template("event_detail.html", event=event)
 
 

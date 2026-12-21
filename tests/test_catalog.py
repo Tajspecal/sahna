@@ -21,10 +21,16 @@ class TicketonCatalogTests(unittest.TestCase):
                 "DATABASE_PATH": str(Path(self.temp_dir.name) / "test.db"),
             }
         )
+        init_db(self.app.config["DATABASE_PATH"])
         self.client = self.app.test_client()
 
     def tearDown(self):
         self.temp_dir.cleanup()
+
+    def test_create_app_does_not_initialize_database(self):
+        database_path = Path(self.temp_dir.name) / "uninitialized.db"
+        create_app({"DATABASE_PATH": str(database_path)})
+        self.assertFalse(database_path.exists())
 
     def test_upcoming_ticketon_events_are_bookable_and_sorted(self):
         response = self.client.get("/")

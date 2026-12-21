@@ -221,19 +221,76 @@ input, select {
 }
 .seat-map-cells--continuous { grid-template-columns: repeat(var(--left-seat-count), minmax(0, 1fr)); }
 .seat-map-aisle { display: block; min-width: 0; }
-.seat-cell { display: block; width: 100%; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
-.seat-cell--free { background: #318b62; }
-.seat-cell--booked { background: #b94d55; }
-.seat-cell--price-back { background: #43bd78; }
-.seat-cell--price-middle { background: #11a6d3; }
-.seat-cell--price-front { background: #d914ed; }
-.seat-cell.seat-cell--booked { background: #b94d55; }
+.seat-cell { --seat-color: #318b62; display: block; width: 100%; min-height: 0; aspect-ratio: 1; padding: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; background: var(--seat-color); box-shadow: none; }
+.seat-cell--free { --seat-color: #318b62; }
+.seat-cell--booked { --seat-color: #b94d55; }
+.seat-cell--price-back { --seat-color: #43bd78; }
+.seat-cell--price-middle { --seat-color: #11a6d3; }
+.seat-cell--price-front { --seat-color: #d914ed; }
+.seat-map button.seat-cell:hover:not(:disabled) { border-color: #fff; background: var(--seat-color); box-shadow: 0 0 0 2px var(--accent); transform: scale(1.12); }
+.seat-cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seat-selection { min-height: 1.5em; margin: 12px 0 0; color: var(--text); font-size: 12px; text-align: center; }
+.seat-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px auto 0; }
+.seat-actions button { min-height: 38px; padding: 8px 12px; font-size: 12px; }
+.seat-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.seat-release { display: flex; justify-content: center; margin-top: 10px; }
+.seat-release button { min-height: 36px; padding: 8px 12px; font-size: 12px; }
+.seat-release[hidden], .seat-assign[hidden], .seat-ticket-issued[hidden], .seat-discount[hidden] { display: none; }
+.seat-assign { display: grid; max-width: 420px; gap: 10px; margin: 12px auto 0; }
+.seat-assign button { min-height: 38px; padding: 8px 12px; font-size: 12px; }
+.seat-ticket-issued { display: grid; justify-items: center; gap: 8px; margin: 12px auto; }
+.seat-ticket-issued p { margin: 0; }
+.seat-ticket-issued img { width: 160px; height: 160px; padding: 6px; background: #fff; }
+.seat-ticket-issued a { color: var(--accent); font-size: 12px; font-weight: 700; }
+.seat-discount { display: grid; max-width: 420px; gap: 10px; margin: 12px auto 0; }
+.seat-discount button { min-height: 38px; padding: 8px 12px; font-size: 12px; }
+.seat-discount p { min-height: 1.4em; margin: 0; font-size: 11px; }
 .seat-map-legend { display: flex; justify-content: center; gap: 20px; margin-top: 14px; color: var(--muted); font-size: 11px; }
 .seat-map-legend span { display: flex; align-items: center; gap: 7px; }
 .seat-map-legend i { width: 12px; height: 12px; border-radius: 50%; }
 .message { margin-bottom: 14px; padding: 12px 14px; border-radius: 9px; }
 .message--success { border: 1px solid #397855; background: #163322; color: #b6f0ca; }
 .message--error { border: 1px solid #85474b; background: #3a1c20; color: #ffd0d0; }
+.ticket-check {
+    flex: 1 1 100%;
+    min-width: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+.ticket-check summary { color: var(--accent); font-size: 13px; font-weight: 800; cursor: pointer; }
+.ticket-check[open] summary { margin-bottom: 12px; }
+.ticket-check > p { margin-bottom: 12px; }
+.ticket-check__controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.ticket-check__controls input { flex: 1 1 240px; }
+.ticket-check__display { margin-top: 16px; }
+.ticket-check__history {
+    height: 150px;
+    overflow-y: auto;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #10090a;
+}
+.ticket-check__history h3 { margin: 0 0 8px; color: var(--accent); font-size: 13px; }
+.ticket-check__history ol { display: grid; gap: 8px; margin: 0; padding-left: 22px; }
+.ticket-check__history li { position: relative; padding: 0 34px 0 4px; color: var(--text); font-size: 12px; }
+.ticket-check__history li time { display: block; color: var(--muted); font-size: 10px; }
+.ticket-check__history p { margin: 8px 0 0; font-size: 12px; }
+.ticket-check__history .ticket-check__undo {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: #ffd0d0;
+    font-size: 16px;
+    line-height: 1;
+}
+.ticket-check__camera { width: min(100%, 480px); height: 150px; max-height: 360px; margin: 0 auto; border-radius: 12px; background: #10090a; object-fit: cover; }
+.ticket-check__camera[hidden] { display: none; }
+.ticket-check__result { min-height: 1.5em; margin: 14px 0 0 !important; }
+.ticket-check__result--valid { color: #b6f0ca; }
+.ticket-check__result--used, .ticket-check__result--not-found, .ticket-check__result--error { color: #ffd0d0; }
 
 @media (max-width: 700px) {
     .admin-shell { width: calc(100% - 24px); margin-top: 14px; }
@@ -245,9 +302,10 @@ input, select {
     .price-section__heading { align-items: flex-start; flex-direction: column; gap: 6px; }
     .price-section__heading > p { text-align: left; }
     .hall-preview { flex: 0 1 auto; width: 100%; }
-    .event-row { align-items: stretch; flex-direction: column; }
+    .event-row { align-items: stretch; flex-direction: column; flex-wrap: nowrap; }
     .event-actions { width: 100%; }
     .event-actions .button, .event-actions form, .event-actions button { flex: 1; }
+    .ticket-check__controls > button { flex: 1 1 100%; }
     .section-heading h1, .section-heading h2 { font-size: 25px; }
 }
 

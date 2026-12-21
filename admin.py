@@ -2,14 +2,17 @@ import hmac
 import os
 import re
 import secrets
+import smtplib
 from datetime import datetime
 from functools import wraps
+from urllib.parse import unquote, urlsplit
 
 from flask import (
     Blueprint,
     abort,
     current_app,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -29,17 +32,22 @@ from database import (
     SeatUnavailable,
     VenueChangeBlocked,
     book_seat,
+    check_in_ticket,
     create_event,
+    discounted_seat_price,
     delete_event as remove_event,
     fetch_event,
     get_db,
     release_seat,
     seat_price_for_row,
     seat_price_tier_for_row,
+    set_event_discount,
+    undo_ticket_check_in,
     update_booking_owner,
     update_event,
 )
-from validation import normalize_name, normalize_phone
+from routes import send_ticket_email
+from validation import normalize_email, normalize_name, normalize_phone
 
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
@@ -92,11 +100,23 @@ def _check_csrf():
         abort(400, description="Недействительный CSRF-токен.")
 
 
+def _csrf_is_valid():
+    expected = session.get("csrf_token")
+    supplied = request.form.get("csrf_token")
+    return (
+        isinstance(expected, str)
+        and isinstance(supplied, str)
+        and hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8"))
+    )
+
+
 def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         _ensure_admin_configured()
         if session.get("admin_authenticated") is not True:
+            if request.accept_mimetypes.best == "application/json":
+                return jsonify(error="Сеанс админ-панели завершён. Войдите снова."), 401
             return redirect(url_for("admin.login"))
         return view(*args, **kwargs)
 
@@ -275,6 +295,60 @@ def logout():
     return redirect(url_for("admin.login"), code=303)
 
 
+@admin.route("/events/<int:event_id>/tickets/check", methods=["POST"])
+@admin_required
+def check_ticket_route(event_id):
+    if not _csrf_is_valid():
+        return jsonify(error="Сеанс устарел. Обновите страницу и попробуйте снова."), 400
+    fetch_event(get_db(), event_id)
+    ticket_identifier = request.form.get("ticket_code", "").strip()
+    if not ticket_identifier or len(ticket_identifier) > 256:
+        return jsonify(error="Введите корректный код билета."), 400
+    try:
+        ticket_path = urlsplit(ticket_identifier).path
+    except ValueError:
+        ticket_path = ticket_identifier
+    path_match = re.search(r"(?:^|/)(?:ticket|qr)/([^/]+)/?$", ticket_path)
+    if path_match:
+        ticket_identifier = unquote(path_match.group(1))
+
+    result = check_in_ticket(get_db(), event_id, ticket_identifier)
+    messages = {
+        "valid": "Билет действителен. Вход отмечен.",
+        "used": "Этот билет уже использован. Повторный вход запрещён.",
+        "not_found": "Такого билета нет в базе.",
+        "wrong_event": "Билет найден, но относится к другому мероприятию:",
+    }
+    response = {"status": result["status"], "message": messages[result["status"]]}
+    if "ticket" in result:
+        response["ticket"] = result["ticket"]
+    if request.accept_mimetypes.best != "application/json":
+        message = response["message"]
+        if "ticket" in response:
+            ticket = response["ticket"]
+            message += (
+                f" {ticket['event_title']} — ряд {ticket['row_num']}, "
+                f"место {ticket['seat_num']}."
+            )
+        flash(message, "success" if result["status"] == "valid" else "error")
+        return redirect(_dashboard_url(), code=303)
+    return jsonify(response)
+
+
+@admin.route("/events/<int:event_id>/tickets/check/undo", methods=["POST"])
+@admin_required
+def undo_ticket_check_in_route(event_id):
+    if not _csrf_is_valid():
+        return jsonify(error="Сеанс устарел. Обновите страницу и попробуйте снова."), 400
+    fetch_event(get_db(), event_id)
+    ticket_code = request.form.get("ticket_code", "").strip()
+    if not ticket_code or len(ticket_code) > 256:
+        return jsonify(error="Некорректный код билета."), 400
+    if not undo_ticket_check_in(get_db(), event_id, ticket_code):
+        return jsonify(error="Билет не найден среди проверенных для этого мероприятия."), 404
+    return jsonify(message="Отметка о входе отменена. Билет снова можно проверить.")
+
+
 @admin.route("/")
 @admin_required
 def dashboard():
@@ -318,38 +392,62 @@ def dashboard():
         ]
     seats = db.execute(
         """
-        SELECT s.event_id, s.row_num, s.seat_num, s.is_booked,
+        SELECT s.id AS seat_id, s.event_id, s.row_num, s.seat_num, s.is_booked,
                b.buyer_name, b.price AS paid_price, e.venue,
-               e.price AS back_price, e.price_middle, e.price_front
+               e.price AS back_price, e.price_middle, e.price_front,
+               e.discount_percent, r.id AS reservation_id,
+               r.discount_percent AS reservation_discount
         FROM seats AS s
         LEFT JOIN bookings AS b ON b.seat_id = s.id
+        LEFT JOIN reservations AS r
+          ON r.seat_id = s.id AND r.expires_at > datetime('now')
         JOIN events AS e ON e.id = s.event_id
         ORDER BY s.event_id, s.row_num, s.seat_num
         """
     ).fetchall()
     for seat in seats:
         seat_data = dict(seat)
+        seat_data["is_reserved"] = seat_data.pop("reservation_id") is not None
+        reservation_discount = seat_data.pop("reservation_discount")
         back_price = seat_data.pop("back_price")
         middle_price = seat_data.pop("price_middle")
         front_price = seat_data.pop("price_front")
         venue = seat_data.pop("venue")
         paid_price = seat_data.pop("paid_price")
+        base_price = seat_price_for_row(
+            back_price,
+            middle_price,
+            front_price,
+            seat_data["row_num"],
+            venue,
+        )
+        seat_data["base_price"] = base_price
+        if seat_data["is_booked"]:
+            seat_data["discount_percent"] = 0
+        elif seat_data["is_reserved"]:
+            seat_data["discount_percent"] = reservation_discount
         seat_data["price"] = (
-            paid_price
-            if paid_price is not None
-            else seat_price_for_row(
-                back_price,
-                middle_price,
-                front_price,
-                seat_data["row_num"],
-                venue,
-            )
+            paid_price if paid_price is not None
+            else discounted_seat_price(base_price, seat_data["discount_percent"])
         )
         seat_data["price_tier"] = seat_price_tier_for_row(
             venue,
             seat_data["row_num"],
         )
         seat_maps[seat["event_id"]][seat["row_num"] - 1]["seats"].append(seat_data)
+
+    checked_in_tickets = {event["id"]: [] for event in events}
+    for ticket in db.execute(
+        """
+        SELECT b.event_id, b.ticket_code, b.buyer_name, b.checked_in_at,
+               s.row_num, s.seat_num
+        FROM bookings AS b
+        JOIN seats AS s ON s.id = b.seat_id
+        WHERE b.checked_in_at IS NOT NULL
+        ORDER BY b.checked_in_at DESC, b.id DESC
+        """
+    ):
+        checked_in_tickets[ticket["event_id"]].append(ticket)
 
     edit_event = None
     edit_id_raw = request.args.get("edit_id")
@@ -366,6 +464,7 @@ def dashboard():
         events=events,
         edit_event=edit_event,
         seat_maps=seat_maps,
+        checked_in_tickets=checked_in_tickets,
         categories=EVENT_CATEGORIES,
         age_limits=AGE_LIMITS,
         venues=VENUES,
@@ -452,28 +551,123 @@ def delete_event_route(event_id):
 @admin.route("/events/<int:event_id>/seats", methods=["POST"])
 @admin_required
 def assign_seat_route(event_id):
-    _check_csrf()
+    wants_json = request.accept_mimetypes.best == "application/json"
+    if not _csrf_is_valid():
+        if wants_json:
+            return jsonify(error="Сеанс устарел. Обновите страницу и попробуйте снова."), 400
+        _check_csrf()
     db = get_db()
-    fetch_event(db, event_id)
+    event = fetch_event(db, event_id)
     try:
         seat_id = _parse_id(request.form.get("seat_id", ""), "места")
     except ValueError as exc:
+        if wants_json:
+            return jsonify(error=str(exc)), 400
         flash(str(exc), "error")
         return redirect(_dashboard_url())
 
     name = normalize_name(request.form.get("buyer_name", ""))
     phone = normalize_phone(request.form.get("buyer_phone", ""))
-    if name is None or phone is None:
-        flash("Проверьте имя и телефон владельца места.", "error")
+    email = normalize_email(request.form.get("buyer_email", ""))
+    if name is None or phone is None or email is None:
+        if wants_json:
+            return jsonify(error="Проверьте имя, телефон и электронную почту покупателя."), 400
+        flash("Проверьте имя, телефон и электронную почту покупателя.", "error")
         return redirect(_dashboard_url())
 
     try:
-        ticket_code = book_seat(db, event_id, seat_id, name, phone)
+        ticket_code = book_seat(db, event_id, seat_id, name, phone, email)
     except SeatUnavailable:
+        if wants_json:
+            return jsonify(error="Место уже занято или зарезервировано."), 409
         flash("Место уже занято или не относится к этому мероприятию.", "error")
         return redirect(_dashboard_url())
 
-    flash(f"Место назначено. Код билета: {ticket_code}", "success")
+    ticket = db.execute(
+        """
+        SELECT b.ticket_uuid, b.price, s.row_num, s.seat_num
+        FROM bookings AS b
+        JOIN seats AS s ON s.id = b.seat_id
+        WHERE b.event_id = ? AND b.ticket_code = ?
+        """,
+        (event_id, ticket_code),
+    ).fetchone()
+    order = {
+        "buyer_name": name,
+        "total": ticket["price"],
+        "tickets": [{
+            "ticket_uuid": ticket["ticket_uuid"],
+            "ticket_code": ticket_code,
+            "price": ticket["price"],
+            "row_num": ticket["row_num"],
+            "seat_num": ticket["seat_num"],
+        }],
+    }
+    email_sent = True
+    try:
+        send_ticket_email(email, dict(event), order)
+    except (OSError, RuntimeError, ValueError, smtplib.SMTPException):
+        current_app.logger.exception("Failed to email manually assigned ticket")
+        email_sent = False
+
+    if wants_json:
+        return jsonify(
+            ticket_code=ticket_code,
+            ticket_uuid=ticket["ticket_uuid"],
+            ticket_url=url_for("main.ticket_page", ticket_code=ticket_code),
+            qr_url=url_for("main.ticket_qr", ticket_uuid=ticket["ticket_uuid"]),
+            price=ticket["price"],
+            row_num=ticket["row_num"],
+            seat_num=ticket["seat_num"],
+            buyer_name=name,
+            buyer_email=email,
+            email_sent=email_sent,
+        )
+
+    if email_sent:
+        flash(f"Место назначено. Билет отправлен на {email}. Код: {ticket_code}", "success")
+    else:
+        flash(
+            f"Билет создан, но письмо на {email} отправить не удалось. Код: {ticket_code}",
+            "error",
+        )
+    return redirect(_dashboard_url(), code=303)
+
+
+@admin.route("/events/<int:event_id>/discount", methods=["POST"])
+@admin_required
+def set_event_discount_route(event_id):
+    wants_json = request.accept_mimetypes.best == "application/json"
+    if not _csrf_is_valid():
+        if wants_json:
+            return jsonify(error="Сеанс устарел. Обновите страницу и попробуйте снова."), 400
+        _check_csrf()
+
+    db = get_db()
+    fetch_event(db, event_id)
+    raw_discount = request.form.get("discount_percent", "")
+    if not re.fullmatch(r"[0-9]{1,3}", raw_discount) or int(raw_discount) > 100:
+        message = "Укажите скидку целым числом от 0 до 100 процентов."
+        if wants_json:
+            return jsonify(error=message), 400
+        flash(message, "error")
+        return redirect(_dashboard_url())
+
+    discount_percent = int(raw_discount)
+    available_seats = set_event_discount(db, event_id, discount_percent)
+    message = (
+        f"Скидка {discount_percent}% установлена для новых покупок; "
+        f"доступно мест: {available_seats}."
+        if discount_percent
+        else f"Скидка снята для новых покупок; доступно мест: {available_seats}."
+    )
+    if wants_json:
+        return jsonify(
+            message=message,
+            discount_percent=discount_percent,
+            available_seats=available_seats,
+        )
+    flash(message, "success")
     return redirect(_dashboard_url(), code=303)
 
 

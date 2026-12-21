@@ -42,17 +42,20 @@
                     <button type="button" id="reset-view" aria-label="Сбросить вид" title="Сбросить вид" data-i18n-aria-label="reset_view" data-i18n-title="reset_view">↻</button>
                 </div>
                 <div class="price-legend price-legend--hud" aria-label="Цвета и цены мест" data-i18n-aria-label="seat_prices">
-                    <p aria-label="Задние, ряды {{ price_ranges.back }}: {{ event.price }} сомони" data-i18n-aria-label="price_rear_label" data-i18n-values='{{ {"rows": price_ranges.back, "price": event.price} | tojson }}'>
+                    <p aria-label="Задние, ряды {{ price_ranges.back }}: {{ discounted_prices.back }} сомони" data-i18n-aria-label="price_rear_label" data-i18n-values='{{ {"rows": price_ranges.back, "price": discounted_prices.back} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--back" aria-hidden="true"></i>
-                        <strong data-money-amount="{{ event.price }}">{{ event.price }} сомони</strong>
+                        <strong data-money-amount="{{ discounted_prices.back }}">{{ discounted_prices.back }} сомони</strong>
+                        {% if event.discount_percent %}<del>{{ event.price }}</del>{% endif %}
                     </p>
-                    <p aria-label="Средние, ряды {{ price_ranges.middle }}: {{ event.price_middle }} сомони" data-i18n-aria-label="price_middle_label" data-i18n-values='{{ {"rows": price_ranges.middle, "price": event.price_middle} | tojson }}'>
+                    <p aria-label="Средние, ряды {{ price_ranges.middle }}: {{ discounted_prices.middle }} сомони" data-i18n-aria-label="price_middle_label" data-i18n-values='{{ {"rows": price_ranges.middle, "price": discounted_prices.middle} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--middle" aria-hidden="true"></i>
-                        <strong data-money-amount="{{ event.price_middle }}">{{ event.price_middle }} сомони</strong>
+                        <strong data-money-amount="{{ discounted_prices.middle }}">{{ discounted_prices.middle }} сомони</strong>
+                        {% if event.discount_percent %}<del>{{ event.price_middle }}</del>{% endif %}
                     </p>
-                    <p aria-label="Элитные, ряды {{ price_ranges.front }}: {{ event.price_front }} сомони" data-i18n-aria-label="price_elite_label" data-i18n-values='{{ {"rows": price_ranges.front, "price": event.price_front} | tojson }}'>
+                    <p aria-label="Элитные, ряды {{ price_ranges.front }}: {{ discounted_prices.front }} сомони" data-i18n-aria-label="price_elite_label" data-i18n-values='{{ {"rows": price_ranges.front, "price": discounted_prices.front} | tojson }}'>
                         <i class="price-legend__swatch price-legend__swatch--elite" aria-hidden="true"></i>
-                        <strong data-money-amount="{{ event.price_front }}">{{ event.price_front }} сомони</strong>
+                        <strong data-money-amount="{{ discounted_prices.front }}">{{ discounted_prices.front }} сомони</strong>
+                        {% if event.discount_percent %}<del>{{ event.price_front }}</del>{% endif %}
                     </p>
                 </div>
             </section>

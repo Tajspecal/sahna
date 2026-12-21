@@ -40,6 +40,8 @@ a:focus-visible { outline: 3px solid var(--detail-accent); outline-offset: 3px; 
 .event-facts strong { color: var(--detail-text); font-size: 14px; font-weight: 700; }
 .price-callout { display: flex; max-width: 530px; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding: 14px 16px; border: 1px solid var(--detail-line); border-radius: 16px; background: linear-gradient(135deg, rgba(214, 164, 94, .1), rgba(255, 255, 255, .025)); }
 .price-callout > span { color: var(--detail-accent); font-size: 15px; font-weight: 800; }
+.detail-discount { display: inline-block; margin-right: 7px; padding: 4px 7px; border-radius: 7px; background: #8f292b; color: #fff3d8; font-size: 11px; }
+.detail-price-old { display: block; color: var(--detail-muted); font-size: 11px; font-weight: 600; }
 .primary-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 18px; border: 1px solid rgba(255, 238, 210, .4); border-radius: 11px; background: linear-gradient(135deg, #e5b66f, #c58b45); color: #21130b; font-size: 12px; font-weight: 800; white-space: nowrap; transition: filter .18s, transform .18s; }
 .primary-button:hover { transform: translateY(-1px); filter: brightness(1.08); }
 .event-schedule, .event-about { border: 1px solid var(--detail-line); border-radius: 22px; background: linear-gradient(145deg, var(--detail-panel-raised), var(--detail-panel)); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }

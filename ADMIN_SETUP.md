@@ -20,7 +20,8 @@ notepad .env
 Put the generated key in `SECRET_KEY`, choose a login and a unique password,
 then save `.env`. Install dependencies with `pip install -r requirements.txt`.
 If the app is already running, stop it with `Ctrl+C` and restart it using
-`python app.py`.
+`python app.py`. Startup initializes the local database and applies schema
+migrations.
 
 Keep `.env` private and never commit it; it is excluded by `.gitignore`.
 Environment variables already set in the process take precedence over values
@@ -43,3 +44,12 @@ aisle, a 40 m-wide room, a 36 m-wide stage, and ranges 17–22, 13–16, and
 An optional promo image can be uploaded for each event (PNG, JPEG, GIF, or
 WebP, up to 5 MB). It is used on the catalog card and the event screen; leaving
 the upload empty while editing keeps the current image.
+
+In the admin seating map, select a free seat to assign it to a buyer. Enter the
+buyer's name, phone number, and email address. The generated ticket and QR code
+are sent to that email and also appear in the panel. Email delivery requires
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` in `.env`.
+The discount control sets a percentage for all currently available seats at
+that event. A value of `0` removes the discount. Discounts affect future
+purchases only; prices on already purchased tickets are retained. The public
+event cards show the discount percentage and reduced starting price.

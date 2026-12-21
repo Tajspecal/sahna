@@ -54,7 +54,9 @@
 
                 <div class="price-callout">
                     <span>
-                        {% if event.price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="tickets_from" data-i18n-values='{{ {"price": event.price} | tojson }}'>Билеты от {{ event.price }} сомони</span>{% endif %}
+                        {% if event.discount_percent %}<span class="detail-discount">−{{ event.discount_percent }}%</span>{% endif %}
+                        {% if event.discounted_price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="tickets_from" data-i18n-values='{{ {"price": event.discounted_price} | tojson }}'>Билеты от {{ event.discounted_price }} сомони</span>{% endif %}
+                        {% if event.discount_percent %}<del class="detail-price-old">{{ event.price }} сомони</del>{% endif %}
                     </span>
                     <a class="primary-button" href="{{ url_for('main.event_page', event_id=event.id) }}" data-i18n="choose_seat">Выбрать место</a>
                 </div>
@@ -76,7 +78,7 @@
                     <time datetime="{{ event.event_date | replace(' ', 'T') }}">{{ event.event_date.split(' ')[1] }}</time>
                 </div>
                 <div class="schedule-price">
-                    {% if event.price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="from">от</span> <span data-money-amount="{{ event.price }}">{{ event.price }} сомони</span>{% endif %}
+                    {% if event.discounted_price == 0 %}<span data-i18n="free">Бесплатно</span>{% else %}<span data-i18n="from">от</span> <span data-money-amount="{{ event.discounted_price }}">{{ event.discounted_price }} сомони</span>{% endif %}
                 </div>
             </div>
         </section>

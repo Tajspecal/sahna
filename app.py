@@ -36,7 +36,6 @@ def create_app(test_config=None):
     app.register_blueprint(admin)
     app.teardown_appcontext(close_db)
     register_template_filters(app)
-    init_db(app.config["DATABASE_PATH"])
     return app
 
 
@@ -44,4 +43,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
+    init_db(app.config["DATABASE_PATH"])
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)))

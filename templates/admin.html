@@ -154,6 +154,9 @@
                         <h3>{{ event.title }}</h3>
                         <p>{{ event.category }} · {{ event.venue }}</p>
                         <p>{{ event.event_date | ru_date }} · от {{ event.price }} сомони</p>
+                        <p data-event-discount-note>
+                            {% if event.discount_percent %}Скидка {{ event.discount_percent }}% на свободные места{% else %}Скидки на места нет{% endif %}
+                        </p>
                         <p>Задние ({{ venue_price_ranges[event.venue]["back"] }}): {{ event.price }} ·
                            средние ({{ venue_price_ranges[event.venue]["middle"] }}): {{ event.price_middle }} ·
                            элитные ({{ venue_price_ranges[event.venue]["front"] }}): {{ event.price_front }} сомони</p>
@@ -169,6 +172,58 @@
                             <button class="button button--danger" type="submit">Удалить</button>
                         </form>
                     </div>
+                    <details class="ticket-check" data-ticket-check>
+                        <summary>Проверить билет / QR-код</summary>
+                        <p class="muted">Первый успешный скан отмечает билет использованным. Повторный скан будет отклонён.</p>
+                        <form data-ticket-check-form
+                              action="{{ url_for('admin.check_ticket_route', event_id=event.id) }}"
+                              data-undo-action="{{ url_for('admin.undo_ticket_check_in_route', event_id=event.id) }}"
+                              method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <label for="ticket-code-{{ event.id }}">Код билета или QR-ссылка</label>
+                            <div class="ticket-check__controls">
+                                <input id="ticket-code-{{ event.id }}" name="ticket_code" type="text"
+                                       maxlength="256" autocomplete="off"
+                                       placeholder="Например, SHN-ABC123" required>
+                                <button type="submit">Проверить билет</button>
+                                <button class="button--quiet" data-ticket-camera-toggle type="button">
+                                    Включить камеру
+                                </button>
+                            </div>
+                        </form>
+                        <div class="ticket-check__display">
+                            <section class="ticket-check__history" data-ticket-check-history
+                                     aria-label="Проверенные билеты">
+                                <h3>Проверенные билеты
+                                    <span data-ticket-check-count>{{ checked_in_tickets[event.id]|length }}</span>
+                                </h3>
+                                <p class="muted" data-ticket-check-empty
+                                   {% if checked_in_tickets[event.id] %}hidden{% endif %}>
+                                    Пока проверенных билетов нет.
+                                </p>
+                                <ol data-ticket-check-list>
+                                    {% for ticket in checked_in_tickets[event.id] %}
+                                    <li data-ticket-code="{{ ticket.ticket_code }}">
+                                        <span>{{ ticket.ticket_code }} · {{ ticket.buyer_name }} ·
+                                            ряд {{ ticket.row_num }}, место {{ ticket.seat_num }}</span>
+                                        <time datetime="{{ ticket.checked_in_at.replace(' ', 'T') }}Z">
+                                            {{ ticket.checked_in_at }}
+                                        </time>
+                                        <button class="ticket-check__undo" type="button"
+                                                data-ticket-undo
+                                                aria-label="Отменить отметку о входе билета {{ ticket.ticket_code }}"
+                                                title="Отменить отметку о входе">×</button>
+                                    </li>
+                                    {% endfor %}
+                                </ol>
+                            </section>
+                            <video class="ticket-check__camera" data-ticket-camera muted playsinline hidden></video>
+                        </div>
+                        <p class="ticket-check__result muted" data-ticket-check-result
+                           role="status" aria-live="polite">
+                            Введите код или включите камеру.
+                        </p>
+                    </details>
                     <details class="hall-preview">
                         <summary>Показать 2D-схему зала</summary>
                         <div class="hall-map" role="group" aria-label="Схема мест: {{ event.title }}">
@@ -180,12 +235,20 @@
                                     <div class="seat-map-cells{% if not row.has_center_aisle %} seat-map-cells--continuous{% endif %}"
                                          style="--left-seat-count: {{ row.left_count }}; --right-seat-count: {{ row.right_count }}; --row-width: {{ row.width_percent }}%">
                                         {% for seat in row.seats %}
-                                        <span
-                                            class="seat-cell {{ 'seat-cell--booked' if seat.is_booked else 'seat-cell--free' }}{% if not seat.is_booked %} seat-cell--price-colored seat-cell--price-{{ seat.price_tier }}{% endif %}"
-                                            role="img"
-                                            aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}"
-                                            title="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else 'свободно' }}, {{ seat.price }} сомони{% if seat.buyer_name %}: {{ seat.buyer_name }}{% endif %}">
-                                        </span>
+                                        <button type="button"
+                                            class="seat-cell {{ 'seat-cell--booked' if seat.is_booked or seat.is_reserved else 'seat-cell--free' }}{% if not seat.is_booked and not seat.is_reserved %} seat-cell--price-colored seat-cell--price-{{ seat.price_tier }}{% endif %}"
+                                            data-seat-id="{{ seat.seat_id }}"
+                                            data-row="{{ seat.row_num }}"
+                                            data-seat="{{ seat.seat_num }}"
+                                            data-price="{{ seat.price }}"
+                                            data-base-price="{{ seat.base_price }}"
+                                            data-discount-percent="{{ seat.discount_percent }}"
+                                            data-booked="{{ 'true' if seat.is_booked else 'false' }}"
+                                            data-reserved="{{ 'true' if seat.is_reserved else 'false' }}"
+                                            data-buyer-name="{{ seat.buyer_name or '' }}"
+                                            data-release-url="{{ url_for('admin.release_seat_route', event_id=event.id, seat_id=seat.seat_id) }}"
+                                            aria-label="Ряд {{ seat.row_num }}, место {{ seat.seat_num }} — {{ 'занято' if seat.is_booked else ('на временной брони' if seat.is_reserved else 'свободно') }}, {{ seat.price }} сомони">
+                                        </button>
                                         {% if row.has_center_aisle and loop.index == row.left_count %}
                                         <span class="seat-map-aisle" aria-hidden="true"></span>
                                         {% endif %}
@@ -194,6 +257,73 @@
                                 </div>
                                 {% endfor %}
                             </div>
+                            <p class="seat-selection" data-seat-selection aria-live="polite">
+                                Нажмите на место, чтобы увидеть его статус и покупателя.
+                            </p>
+                            <div class="seat-actions" data-seat-actions>
+                                <button class="button button--quiet" type="button"
+                                        data-seat-discount-toggle
+                                        aria-controls="seat-discount-{{ event.id }}"
+                                        aria-expanded="false">
+                                    Скидка на все свободные места
+                                </button>
+                            </div>
+                            <form class="seat-assign" data-seat-assign-form
+                                  id="seat-assign-{{ event.id }}"
+                                  action="{{ url_for('admin.assign_seat_route', event_id=event.id) }}"
+                                  method="post" hidden>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="seat_id" data-seat-assign-id>
+                                <label>
+                                    Имя покупателя
+                                    <input name="buyer_name" type="text" minlength="2" maxlength="60"
+                                           autocomplete="name" required>
+                                </label>
+                                <label>
+                                    Телефон покупателя
+                                    <input name="buyer_phone" type="tel" maxlength="25"
+                                           autocomplete="tel" inputmode="tel"
+                                           placeholder="+992 90 123 45 67" required>
+                                </label>
+                                <label>
+                                    Электронная почта для QR-билета
+                                    <input name="buyer_email" type="email" maxlength="254"
+                                           autocomplete="email" placeholder="name@example.com" required>
+                                </label>
+                                <button type="submit" data-seat-assign-button>
+                                    Создать билет
+                                </button>
+                            </form>
+                            <form class="seat-release" data-seat-release-form method="post" hidden>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="button button--danger" data-seat-release-button disabled>
+                                    Освободить место после возврата
+                                </button>
+                            </form>
+                            <section class="seat-ticket-issued" data-seat-ticket-issued hidden
+                                     aria-live="polite">
+                                <p>Билет создан. Код: <strong data-seat-ticket-code></strong></p>
+                                <p data-seat-ticket-email-status></p>
+                                <img data-seat-ticket-qr alt="QR-код билета">
+                                <a data-seat-ticket-link target="_blank" rel="noopener">
+                                    Открыть страницу билета
+                                </a>
+                            </section>
+                            <form class="seat-discount" data-seat-discount-form
+                                  id="seat-discount-{{ event.id }}"
+                                  action="{{ url_for('admin.set_event_discount_route', event_id=event.id) }}"
+                                  method="post" hidden>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <label>
+                                    Скидка на все свободные места (%)
+                                    <input name="discount_percent" type="number" min="0" max="100"
+                                           step="1" value="{{ event.discount_percent }}" required>
+                                </label>
+                                <button type="submit" data-seat-discount-button>
+                                    Применить скидку
+                                </button>
+                                <p class="muted" data-seat-discount-result role="status"></p>
+                            </form>
                             <div class="seat-map-legend">
                                 <span><i class="seat-cell--price-back"></i>Задние</span>
                                 <span><i class="seat-cell--price-middle"></i>Средние</span>
@@ -213,6 +343,7 @@
 
     </main>
     <script type="application/json" id="venue-price-ranges">{{ venue_price_ranges | tojson }}</script>
+    <script src="{{ url_for('static', filename='vendor/jsQR.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
 </body>
 </html>

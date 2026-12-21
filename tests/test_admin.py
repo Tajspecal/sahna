@@ -6,15 +6,20 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from app import create_app
 from config import DEFAULT_VENUE, KOHISURUSH_VENUE, VENUE_LAYOUTS
 from database import (
     connect_db,
+    book_seat,
+    complete_reservation,
     delete_event,
     ensure_halls,
     fetch_seats,
+    fetch_reservation,
     init_db,
+    reserve_seats,
     seat_price_tier_for_row,
 )
 
@@ -32,6 +37,7 @@ class AdminPanelTests(unittest.TestCase):
                 "DATABASE_PATH": str(self.database_path),
             }
         )
+        init_db(str(self.database_path))
         self.app.static_folder = str(self.database_path.parent / "static")
         self.app.config["POSTER_UPLOAD_FOLDER"] = str(
             Path(self.app.static_folder) / "uploads" / "posters"
@@ -67,6 +73,12 @@ class AdminPanelTests(unittest.TestCase):
             dashboard.get_data(as_text=True),
         )
         dashboard_html = dashboard.get_data(as_text=True)
+        self.assertIn("/static/vendor/jsQR.js", dashboard_html)
+        self.assertIn("Проверить билет / QR-код", dashboard_html)
+        self.assertEqual(
+            dashboard_html.count("data-ticket-check>"),
+            dashboard_html.count('<article class="event-row">'),
+        )
         self.assertIn("Показать 2D-схему зала", dashboard_html)
         self.assertIn("Музеи и выставки", dashboard_html)
         self.assertIn("Для детей", dashboard_html)
@@ -129,6 +141,424 @@ class AdminPanelTests(unittest.TestCase):
             data={"title": "Без токена"},
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_ticket_check_in_accepts_valid_code_and_rejects_reuse(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT s.id, s.event_id FROM seats AS s "
+                "WHERE s.is_booked = 0 ORDER BY s.id LIMIT 1"
+            ).fetchone()
+            ticket_code = book_seat(
+                db, seat["event_id"], seat["id"], "Алишер", "+992 90 123 45 67"
+            )
+            event_id = seat["event_id"]
+            ticket_uuid = "123e4567-e89b-12d3-a456-426614174000"
+            db.execute(
+                "UPDATE bookings SET ticket_uuid = ? WHERE ticket_code = ?",
+                (ticket_uuid, ticket_code),
+            )
+            db.execute("ALTER TABLE bookings DROP COLUMN checked_in_at")
+        finally:
+            db.close()
+
+        valid_response = self.client.post(
+            f"/admin/events/{event_id}/tickets/check",
+            data={
+                "csrf_token": token,
+                "ticket_code": f"https://tickets.example/ticket/{ticket_uuid}",
+            },
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(
+            valid_response.status_code,
+            200,
+            valid_response.get_data(as_text=True),
+        )
+        self.assertEqual(valid_response.json["status"], "valid")
+        self.assertIn("отмечен", valid_response.json["message"])
+        db = connect_db(str(self.database_path))
+        try:
+            booking_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(bookings)")
+            }
+            self.assertIn("checked_in_at", booking_columns)
+        finally:
+            db.close()
+
+        repeat_response = self.client.post(
+            f"/admin/events/{event_id}/tickets/check",
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(repeat_response.status_code, 200)
+        self.assertEqual(repeat_response.json["status"], "used")
+        self.assertIn("уже использован", repeat_response.json["message"])
+
+        missing_response = self.client.post(
+            f"/admin/events/{event_id}/tickets/check",
+            data={"csrf_token": token, "ticket_code": "SHN-UNKNOWN"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(missing_response.status_code, 200)
+        self.assertEqual(missing_response.json["status"], "not_found")
+
+    def test_ticket_check_in_shows_result_for_regular_form_submission(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 ORDER BY id LIMIT 1"
+            ).fetchone()
+            ticket_code = book_seat(
+                db, seat["event_id"], seat["id"], "Алишер", "+992 90 123 45 67"
+            )
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/admin/events/{seat['event_id']}/tickets/check",
+            data={"csrf_token": token, "ticket_code": ticket_code},
+        )
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["Location"], "/admin/")
+        dashboard = self.client.get(response.headers["Location"])
+        self.assertIn("Билет действителен. Вход отмечен.", dashboard.get_data(as_text=True))
+
+    def test_dashboard_lists_checked_in_tickets(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 ORDER BY id LIMIT 1"
+            ).fetchone()
+            ticket_code = book_seat(
+                db, seat["event_id"], seat["id"], "Алишер", "+992 90 123 45 67"
+            )
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/admin/events/{seat['event_id']}/tickets/check",
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["status"], "valid")
+        self.assertTrue(response.json["ticket"]["checked_in_at"])
+
+        dashboard = self.client.get("/admin/")
+        dashboard_html = dashboard.get_data(as_text=True)
+        self.assertIn(ticket_code, dashboard_html)
+        self.assertIn("Алишер", dashboard_html)
+        self.assertIn('data-ticket-check-count>1</span>', dashboard_html)
+        self.assertIn('data-ticket-undo', dashboard_html)
+
+    def test_checked_in_ticket_can_be_undone_and_checked_again(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 ORDER BY id LIMIT 1"
+            ).fetchone()
+            ticket_code = book_seat(
+                db, seat["event_id"], seat["id"], "Алишер", "+992 90 123 45 67"
+            )
+        finally:
+            db.close()
+
+        check_url = f"/admin/events/{seat['event_id']}/tickets/check"
+        undo_url = f"{check_url}/undo"
+        first_check = self.client.post(
+            check_url,
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(first_check.json["status"], "valid")
+
+        undo_response = self.client.post(
+            undo_url,
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(undo_response.status_code, 200)
+        self.assertIn("отменена", undo_response.json["message"])
+
+        db = connect_db(str(self.database_path))
+        try:
+            check_in_time = db.execute(
+                "SELECT checked_in_at FROM bookings WHERE ticket_code = ?",
+                (ticket_code,),
+            ).fetchone()["checked_in_at"]
+        finally:
+            db.close()
+        self.assertIsNone(check_in_time)
+
+        second_check = self.client.post(
+            check_url,
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(second_check.status_code, 200)
+        self.assertEqual(second_check.json["status"], "valid")
+
+    def test_admin_can_assign_a_seat_and_receive_ticket_qr(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 ORDER BY id LIMIT 1"
+            ).fetchone()
+        finally:
+            db.close()
+
+        invalid_email_response = self.client.post(
+            f"/admin/events/{seat['event_id']}/seats",
+            data={
+                "csrf_token": token,
+                "seat_id": seat["id"],
+                "buyer_name": "Алишер",
+                "buyer_phone": "+992 90 123 45 67",
+                "buyer_email": "not-an-email",
+            },
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(invalid_email_response.status_code, 400)
+
+        with patch("admin.send_ticket_email") as send_ticket_email:
+            response = self.client.post(
+                f"/admin/events/{seat['event_id']}/seats",
+                data={
+                    "csrf_token": token,
+                    "seat_id": seat["id"],
+                    "buyer_name": "Алишер",
+                    "buyer_phone": "+992 90 123 45 67",
+                    "buyer_email": "alisher@example.com",
+                },
+                headers={"Accept": "application/json"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json["ticket_code"].startswith("SHN-"))
+        self.assertEqual(response.json["buyer_email"], "alisher@example.com")
+        self.assertTrue(response.json["email_sent"])
+        self.assertEqual(response.json["row_num"], 1)
+        self.assertEqual(response.json["seat_num"], 1)
+        send_ticket_email.assert_called_once()
+        self.assertEqual(send_ticket_email.call_args.args[0], "alisher@example.com")
+        self.assertEqual(
+            send_ticket_email.call_args.args[2]["tickets"][0]["ticket_uuid"],
+            response.json["ticket_uuid"],
+        )
+        db = connect_db(str(self.database_path))
+        try:
+            booking = db.execute(
+                "SELECT buyer_email FROM bookings WHERE ticket_code = ?",
+                (response.json["ticket_code"],),
+            ).fetchone()
+            self.assertEqual(booking["buyer_email"], "alisher@example.com")
+        finally:
+            db.close()
+        qr_response = self.client.get(response.json["qr_url"])
+        self.assertEqual(qr_response.status_code, 200)
+        self.assertEqual(qr_response.mimetype, "image/png")
+        self.assertEqual(self.client.get(response.json["ticket_url"]).status_code, 200)
+
+    def test_ticket_is_kept_if_email_delivery_fails(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 ORDER BY id LIMIT 1"
+            ).fetchone()
+        finally:
+            db.close()
+
+        with patch("admin.send_ticket_email", side_effect=RuntimeError("SMTP unavailable")):
+            response = self.client.post(
+                f"/admin/events/{seat['event_id']}/seats",
+                data={
+                    "csrf_token": token,
+                    "seat_id": seat["id"],
+                    "buyer_name": "Алишер",
+                    "buyer_phone": "+992 90 123 45 67",
+                    "buyer_email": "alisher@example.com",
+                },
+                headers={"Accept": "application/json"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json["email_sent"])
+        db = connect_db(str(self.database_path))
+        try:
+            booking = db.execute(
+                "SELECT buyer_email FROM bookings WHERE ticket_code = ?",
+                (response.json["ticket_code"],),
+            ).fetchone()
+            self.assertEqual(booking["buyer_email"], "alisher@example.com")
+        finally:
+            db.close()
+
+    def test_discount_changes_future_free_seat_prices_and_shows_on_home_cards(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            event = db.execute("SELECT id FROM events ORDER BY id LIMIT 1").fetchone()
+            event_id = event["id"]
+            original_seats = fetch_seats(db, event_id)
+            first_free_seat = next(seat for seat in original_seats if not seat["is_booked"])
+            second_free_seat = next(
+                seat for seat in original_seats
+                if not seat["is_booked"] and seat["id"] != first_free_seat["id"]
+            )
+            original_price = first_free_seat["price"]
+        finally:
+            db.close()
+
+        discount_url = f"/admin/events/{event_id}/discount"
+        invalid_response = self.client.post(
+            discount_url,
+            data={"csrf_token": token, "discount_percent": "101"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(invalid_response.status_code, 400)
+
+        discount_response = self.client.post(
+            discount_url,
+            data={"csrf_token": token, "discount_percent": "20"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(discount_response.status_code, 200)
+        self.assertEqual(discount_response.json["discount_percent"], 20)
+        self.assertGreater(discount_response.json["available_seats"], 0)
+
+        db = connect_db(str(self.database_path))
+        try:
+            discounted_seats = fetch_seats(db, event_id)
+            discounted_seat = next(
+                seat for seat in discounted_seats if seat["id"] == first_free_seat["id"]
+            )
+            expected_price = (original_price * 80 + 50) // 100
+            self.assertEqual(discounted_seat["price"], expected_price)
+            self.assertEqual(discounted_seat["discount_percent"], 20)
+        finally:
+            db.close()
+
+        home_page = self.client.get("/")
+        self.assertIn("−20%", home_page.get_data(as_text=True))
+
+        with patch("admin.send_ticket_email"):
+            assignment = self.client.post(
+                f"/admin/events/{event_id}/seats",
+                data={
+                    "csrf_token": token,
+                    "seat_id": second_free_seat["id"],
+                    "buyer_name": "Алишер",
+                    "buyer_phone": "+992 90 123 45 67",
+                    "buyer_email": "alisher@example.com",
+                },
+                headers={"Accept": "application/json"},
+            )
+        self.assertEqual(assignment.status_code, 200)
+        self.assertEqual(assignment.json["price"], (second_free_seat["price"] * 80 + 50) // 100)
+
+        db = connect_db(str(self.database_path))
+        try:
+            third_free_seat = next(
+                seat for seat in fetch_seats(db, event_id)
+                if not seat["is_booked"]
+                and seat["id"] not in (first_free_seat["id"], second_free_seat["id"])
+            )
+            reservation = reserve_seats(
+                db,
+                event_id,
+                [third_free_seat["id"]],
+                "Фаррух",
+                "+992 90 123 45 67",
+                "buyer@example.com",
+            )
+            reserved_price = reservation["total"]
+        finally:
+            db.close()
+
+        changed_discount = self.client.post(
+            discount_url,
+            data={"csrf_token": token, "discount_percent": "50"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(changed_discount.status_code, 200)
+
+        db = connect_db(str(self.database_path))
+        try:
+            fetched_reservation = fetch_reservation(db, reservation["reservation_uuid"])
+            self.assertEqual(fetched_reservation["total"], reserved_price)
+            completed = complete_reservation(db, reservation["reservation_uuid"])
+            self.assertEqual(completed["tickets"][0]["price"], reserved_price)
+            existing_booking = db.execute(
+                "SELECT price FROM bookings WHERE ticket_code = ?",
+                (assignment.json["ticket_code"],),
+            ).fetchone()
+            self.assertEqual(existing_booking["price"], assignment.json["price"])
+        finally:
+            db.close()
+
+    def test_ticket_cannot_be_checked_in_from_another_event_card(self):
+        token = self.login()
+        db = connect_db(str(self.database_path))
+        try:
+            first_seat = db.execute(
+                "SELECT id, event_id FROM seats WHERE is_booked = 0 "
+                "ORDER BY event_id, id LIMIT 1"
+            ).fetchone()
+            other_seat = db.execute(
+                "SELECT id, event_id FROM seats "
+                "WHERE is_booked = 0 AND event_id != ? ORDER BY event_id, id LIMIT 1",
+                (first_seat["event_id"],),
+            ).fetchone()
+            ticket_code = book_seat(
+                db, first_seat["event_id"], first_seat["id"],
+                "Алишер", "+992 90 123 45 67",
+            )
+            other_event_id = other_seat["event_id"]
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/admin/events/{other_event_id}/tickets/check",
+            data={"csrf_token": token, "ticket_code": ticket_code},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["status"], "wrong_event")
+        self.assertTrue(response.json["ticket"]["event_title"])
+
+    def test_ticket_check_in_requires_admin_and_csrf(self):
+        response = self.client.post(
+            "/admin/events/1/tickets/check",
+            data={"ticket_code": "SHN-ABC123"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json["error"],
+            "Сеанс админ-панели завершён. Войдите снова.",
+        )
+
+        token = self.login()
+        response = self.client.post(
+            "/admin/events/1/tickets/check",
+            data={"ticket_code": "SHN-ABC123"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json["error"], "Сеанс устарел. Обновите страницу и попробуйте снова.")
 
     def test_weak_admin_configuration_is_rejected(self):
         self.app.config["ADMIN_PASSWORD"] = "abc"
@@ -509,15 +939,28 @@ class AdminPanelTests(unittest.TestCase):
             "seat_id": str(seat_id),
             "buyer_name": "Алишер",
             "buyer_phone": "+992 90 123 45 67",
+            "buyer_email": "alisher@example.com",
         }
-        response = self.client.post(
-            f"/admin/events/{event_id}/seats",
-            data=assign_data,
-        )
+        with patch("admin.send_ticket_email"):
+            response = self.client.post(
+                f"/admin/events/{event_id}/seats",
+                data=assign_data,
+            )
         self.assertEqual(response.status_code, 303)
         dashboard_html = self.client.get("/admin/").get_data(as_text=True)
         self.assertIn('class="seat-cell seat-cell--booked"', dashboard_html)
-        self.assertIn("Алишер", dashboard_html)
+        self.assertIn('data-buyer-name="Алишер"', dashboard_html)
+        self.assertIn(
+            f'data-release-url="/admin/events/{event_id}/seats/{seat_id}/release"',
+            dashboard_html,
+        )
+        self.assertIn("data-seat-selection", dashboard_html)
+        self.assertNotIn("data-seat-assign-toggle", dashboard_html)
+        self.assertIn('data-seat-assign-form', dashboard_html)
+        self.assertIn("data-seat-discount-toggle", dashboard_html)
+        self.assertIn('class="seat-discount" data-seat-discount-form', dashboard_html)
+        self.assertIn('id="seat-discount-', dashboard_html)
+        self.assertIn("Освободить место после возврата", dashboard_html)
 
         db = connect_db(str(self.database_path))
         try:
@@ -562,6 +1005,8 @@ class AdminPanelTests(unittest.TestCase):
             data=owner_data,
         )
         self.assertEqual(response.status_code, 303)
+        dashboard_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn('data-buyer-name="Фаррух"', dashboard_html)
         db = connect_db(str(self.database_path))
         try:
             owner = db.execute(
@@ -582,10 +1027,11 @@ class AdminPanelTests(unittest.TestCase):
             404,
         )
 
-        response = self.client.post(
-            f"/admin/events/{event_id}/seats",
-            data=assign_data,
-        )
+        with patch("admin.send_ticket_email"):
+            response = self.client.post(
+                f"/admin/events/{event_id}/seats",
+                data=assign_data,
+            )
         self.assertEqual(response.status_code, 303)
         response = self.client.post(
             f"/admin/events/{event_id}/delete",
@@ -728,6 +1174,7 @@ class AdminPanelTests(unittest.TestCase):
                 "seat_id": str(seat_id),
                 "buyer_name": "Покупатель",
                 "buyer_phone": "+992 90 123 45 67",
+                "buyer_email": "buyer@example.com",
             },
         )
         self.assertEqual(response.status_code, 303)
