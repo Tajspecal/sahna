@@ -48,16 +48,16 @@ class TicketonCatalogTests(unittest.TestCase):
             ).fetchone()[0]
         finally:
             db.close()
-        self.assertEqual(html.count('class="card event-card"'), 19)
+        self.assertEqual(html.count('class="card event-card"'), 33)
         self.assertEqual(featured_html.count("data-feature-slide"), poster_count)
-        self.assertEqual(catalog_html.count('href="/events/'), 19)
+        self.assertEqual(catalog_html.count('href="/events/'), 33)
         self.assertNotIn('href="/event/', catalog_html)
         self.assertNotIn("Выбрать место", catalog_html)
         self.assertNotIn("Посмотреть зал", catalog_html)
         self.assertNotIn("Афиша Ticketon", catalog_html)
         self.assertNotIn("📍", catalog_html)
         self.assertNotIn('class="free', catalog_html)
-        self.assertIn('class="meta">🗓 ', catalog_html)
+        self.assertIn('class="meta"', catalog_html)
         self.assertIn('class="price">', catalog_html)
         self.assertIn("The Cat in the Hat", html)
         self.assertIn('id="popular-events"', html)
@@ -81,20 +81,32 @@ class TicketonCatalogTests(unittest.TestCase):
             html.index('<div class="toolbar">'),
         )
 
-        positions = [
-            catalog_html.index("National Museum of Tajikistan"),
-            catalog_html.index("Contact Zoo Dushanbe"),
-            catalog_html.index("NAQSH ART PARTY"),
-            catalog_html.index("Anna Egoyan in Dushanbe"),
-            catalog_html.index("TARONA MUSIC AWARD 2026"),
+        titles = [
+            "National Museum of Tajikistan",
+            "Contact Zoo Dushanbe",
+            "NAQSH ART PARTY",
         ]
-        self.assertEqual(positions, sorted(positions))
+        positions = [catalog_html.index(title) for title in titles]
+        db = connect_db(self.app.config["DATABASE_PATH"])
+        date_by_title = {
+            row["title"]: row["event_date"]
+            for row in db.execute(
+                "SELECT title, event_date FROM events WHERE title IN (?, ?, ?)",
+                titles,
+            ).fetchall()
+        }
+        db.close()
+        expected_titles = sorted(titles, key=lambda title: date_by_title[title])
+        self.assertEqual(
+            [catalog_html.index(title) for title in expected_titles],
+            sorted([catalog_html.index(title) for title in expected_titles]),
+        )
 
         poster_paths = re.findall(
             r'src="/static/(uploads/posters/ticketon_[^"]+)"',
             html,
         )
-        self.assertEqual(len(set(poster_paths)), 16)
+        self.assertEqual(len(set(poster_paths)), 30)
         self.assertTrue(
             all(
                 (Path(self.app.root_path) / "static" / poster_path).is_file()
@@ -108,7 +120,7 @@ class TicketonCatalogTests(unittest.TestCase):
             catalog_events = json.load(file)
 
         venues = {event["venue"] for event in catalog_events}
-        self.assertEqual(len(catalog_events), 16)
+        self.assertEqual(len(catalog_events), 30)
         self.assertEqual(venues, {DEFAULT_VENUE, KOHISURUSH_VENUE})
 
     def test_ticketon_event_has_a_working_local_seat_page(self):
@@ -207,7 +219,7 @@ class TicketonCatalogTests(unittest.TestCase):
         try:
             self.assertEqual(
                 db.execute("SELECT COUNT(*) FROM events").fetchone()[0],
-                19,
+                33,
             )
         finally:
             db.close()

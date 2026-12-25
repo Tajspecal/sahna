@@ -795,6 +795,9 @@ class AdminPanelTests(unittest.TestCase):
         self.assertTrue(poster_path.is_file())
         catalog_html = self.client.get("/").get_data(as_text=True)
         self.assertIn(f'/static/{poster_image}', catalog_html)
+        dashboard_html = self.client.get("/admin/").get_data(as_text=True)
+        self.assertIn(f'/static/{poster_image}', dashboard_html)
+        self.assertIn("event-row__cover", dashboard_html)
         event_html = self.client.get(f"/event/{event_id}").get_data(as_text=True)
         self.assertNotIn(f'/static/{poster_image}', event_html)
 

@@ -3,37 +3,37 @@
     "title": "National Museum of Tajikistan",
     "category": "Музеи и выставки",
     "venue": "Кохи Суруш Душанбе",
-    "event_date": "2026-11-30 08:00",
+    "event_date": "2026-12-26 08:00",
     "price": 0,
     "age_limit": 0,
-    "poster_image": "uploads/posters/ticketon_national_museum.jpg"
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-natsionalnyy-muzey-tadzhikistana.jpg"
   },
   {
     "title": "National Museum of Antiquities of Tajikistan",
     "category": "Музеи и выставки",
     "venue": "Кохи Суруш Душанбе",
-    "event_date": "2026-11-30 09:00",
+    "event_date": "2026-12-25 09:00",
     "price": 0,
     "age_limit": 0,
-    "poster_image": "uploads/posters/ticketon_antiquities_museum.png"
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-natsionalnyy-muzey-drevnostey-tadzhikistana.jpg"
   },
   {
     "title": "M. S. Andreev Museum of Ethnography",
     "category": "Музеи и выставки",
     "venue": "Кохи Суруш Душанбе",
-    "event_date": "2026-11-30 10:00",
+    "event_date": "2026-12-25 10:00",
     "price": 1,
     "age_limit": 0,
-    "poster_image": "uploads/posters/ticketon_ethnography_museum.jpg"
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-muzey-etnografii-im-m-s-andreeva.jpg"
   },
   {
     "title": "Contact Zoo Dushanbe",
     "category": "Досуг и развлечения",
     "venue": "Касри Джавонон Худжанд",
-    "event_date": "2026-11-30 10:00",
+    "event_date": "2026-12-25 10:00",
     "price": 25,
     "age_limit": 0,
-    "poster_image": "uploads/posters/ticketon_contact_zoo.jpg"
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-kontaktnyy-zoopark-dushanbe.jpg"
   },
   {
     "title": "Turbozavry. Superfilm",
@@ -142,5 +142,131 @@
     "price": 306,
     "age_limit": 0,
     "poster_image": "uploads/posters/ticketon_elman.jpg"
+  },
+  {
+    "title": "New Year's Miracle",
+    "category": "Театр",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 10:00",
+    "price": 66,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-novogodnee-chudo.jpg"
+  },
+  {
+    "title": "Melodies of the New Year's Ball",
+    "category": "Концерт",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-29 18:00",
+    "price": 110,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-melodii-novogodnego-bala.jpg"
+  },
+  {
+    "title": "Fairy Tale Stream",
+    "category": "Театр",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-27 12:00",
+    "price": 39,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-skazochnyy-strim.jpg"
+  },
+  {
+    "title": "Снежинка, которая мечтала о празднике",
+    "category": "Театр",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-27 11:00",
+    "price": 25,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-snezhinka-kotoraya-mechtala-o-prazdnike.jpg"
+  },
+  {
+    "title": "Новогоднее шоу «Мечты, меняющие мир 2: В поисках призвания»",
+    "category": "Шоу",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-27 11:00",
+    "price": 130,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-novogodnee-shou-mechty-menyayuschie-mir-2-v-poiskah-prizvaniya.jpg"
+  },
+  {
+    "title": "Avengers: Doomsday",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2027-01-07 15:30",
+    "price": 60,
+    "age_limit": 16,
+    "poster_image": "uploads/posters/ticketon_fresh_mstiteli-doktor-dum-tj.jpg"
+  },
+  {
+    "title": "Focker In-Law",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 18:10",
+    "price": 30,
+    "age_limit": 16,
+    "poster_image": "uploads/posters/ticketon_fresh_znakomstvo-s-fakerami-novaya-glava-tj.jpg"
+  },
+  {
+    "title": "Winter in Prostokvashino",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 12:25",
+    "price": 30,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_fresh_zima-v-prostokvashino-tj.jpg"
+  },
+  {
+    "title": "Ghost Soldier",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 12:00",
+    "price": 40,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_fresh_prizrachnyy-soldat-tj.jpg"
+  },
+  {
+    "title": "Violent Night 2",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-25 22:35",
+    "price": 30,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_fresh_zhestokaya-noch-2-tj.jpg"
+  },
+  {
+    "title": "Tenung",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-25 22:40",
+    "price": 40,
+    "age_limit": 18,
+    "poster_image": "uploads/posters/ticketon_fresh_zhenschina-v-chernom-vosstavshaya-tj.jpg"
+  },
+  {
+    "title": "Kid-E-Cats. Faraway Lands",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 10:30",
+    "price": 40,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_fresh_tri-kota-dalnie-strany-tj.jpg"
+  },
+  {
+    "title": "Hexed",
+    "category": "Кино",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2026-12-26 10:15",
+    "price": 30,
+    "age_limit": 6,
+    "poster_image": "uploads/posters/ticketon_fresh_billi-i-mir-magii-tj.jpg"
+  },
+  {
+    "title": "Gastro Dinner at 28 Monkeys in collaboration with Bazar Tashkent",
+    "category": "Досуг и развлечения",
+    "venue": "Кохи Суруш Душанбе",
+    "event_date": "2027-01-05 16:00",
+    "price": 1200,
+    "age_limit": 0,
+    "poster_image": "uploads/posters/ticketon_fresh_tckt2-gastrouzhin-v-28-monkeys-v-kollaboratsii-s-bazar-tashkent.jpg"
   }
 ]
